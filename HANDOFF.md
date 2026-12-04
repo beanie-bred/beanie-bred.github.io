@@ -110,7 +110,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 - Resolved on 2026-12-04: Pigeon Plaza draw calls (3,190 to about 750) and Garden triangles (2.77M to about 705k). See the ROADMAP entry for the causes.
 - Frame rate on a real laptop has not been measured since the performance work. Only the budget counts above are verified.
-- There is no save or resume. The code states that no localStorage is used, so closing the tab mid-journey restarts the game.
+- Resolved on 2026-12-04: save and resume. Progress is saved to localStorage (`beanie-bred-save-v1`) on every world arrival, every new sticker, and when the page is hidden. The title screen then offers "press SPACE to continue" or "N to start over". Resuming lands at the start of the saved world; progress inside a world is not saved. Saving is off for `?qa=` and automation sessions and for the rest of any session that used a number-key warp.
 - Beanie has no true sitting pose. `sit(true)` holds Idle on the title screen and during the Percy mount.
 - Bred is now a rigged model (`game-assets/bred/bred_anim.glb` with Wave, Idle and Walk clips). Older notes describing an unrigged Bred with a whole-body bob are out of date.
 - Deferred items from the July 17 design review: A1 camera-occlusion fade, A2 and A4 Garden bloom and faceted geometry, A5 ring edge-on softening, A6 Pigeon Plaza contrast, A7 Chicago far-side dressing, B2 mission-banner hide audit, B3 landing UI sequencing, C2 sticker reachability audit, C3 letter and notebook props, C5 fall-cutscene pacing and C6 cross-world sound cohesion. B7 (keyboard dialogue choices) was completed in December.
@@ -122,7 +122,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 1. **Card message review by Justin.** `CONFIG.cardMessage` near line 635 of `index.html` holds the birthday card text. It is the only content that only Justin can write. Confirm it is final.
 2. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
-3. **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
+3. ~~**Save and resume**~~ Done on 2026-12-04. Formerly: **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
 4. **A-tier visual polish** from the July 17 review list in section 3 (A3, the flower blocking the ending camera, is done).
 5. If Emerald Meadow ever needs headroom, its 60 sheep could get the same merged-mesh treatment as the pigeons.
 6. Optional juice items in `references/Documentation/JUICE_BACKLOG.md`.
@@ -190,6 +190,7 @@ These were previously kept in the old account's local "gotchas" memory file, whi
 - **Visibility.** The game, the world LOD and the conversation stage all write `.visible`. Far-side culling uses layers instead. Do not add a fourth `.visible` writer.
 - **Layers do not inherit.** three.js tests layers per object and always draws a Group's children, so anything put on a layer must be put there mesh by mesh.
 - **Planet-wide instanced fields** must go through `InstancedChunks`, or they can never be culled. It keeps `setMatrixAt`, `setColorAt` and the original indices.
+- **Save and resume** lives in the `save & resume` section near the shooting stars. Anything new that counts as progress across worlds should be added to `saveProgress()` and restored in `beginFromTitle()`. Testing with number keys never overwrites a save.
 - **Shared pigeon geometry.** `plushPigeon()` shares cached geometry and materials across every pigeon. Never dispose or recolour a pigeon's parts in place.
 - **Blender export.** The glTF exporter bakes the edit-bone rest pose when no action is assigned. Bake the intended default pose into a real action before exporting a rigged character.
 - **Arm "fixes".** Do not rotate UpperArmL/R to fix an arm swing without checking from the normal follow camera. Three such attempts were reverted.
@@ -205,7 +206,7 @@ These were previously kept in the old account's local "gotchas" memory file, whi
 
 | Document says | Code or history says |
 |---------------|---------------------|
-| STORYLINE: journal progress persists through localStorage. | `index.html` line 5575 states that no localStorage or cookie is used. There is currently no persistence. |
+| STORYLINE: journal progress persists through localStorage. | True again since 2026-12-04, as part of save and resume (stickers, visited and discovered worlds, current world). |
 | STORYLINE: the Garden kiss cutscene is not built and the finale is a heart burst. | ROADMAP (July 16 and later) shows a built greeting cutscene: notice, wave, walk, letter handoff, then THE END. There is no kiss. |
 | STORYLINE: the Garden couch holds Bred, Percy, Chippy and bbak. | bbak stays on Cucumber Meadow; only Chippy and Percy sit on the couch. |
 | STORYLINE: the Garden is the only world with birthday music. | Audio now uses two Uppbeat tracks as described in `CLAUDE.md`. |
