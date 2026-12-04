@@ -1,4 +1,7 @@
 # KNOWN BUGS / RISKS
+
+> Partly stale (noted 2026-12-04). The animation gotchas below still apply. For the current open problems see section 3 of `HANDOFF.md` at the repo root.
+
 - No blocking bugs open after the 2026-07-11 regression (zero console errors;
   12-hop + Percy + Garden + finale run passes with the real skinned Beanie
   avatar driving the whole journey).

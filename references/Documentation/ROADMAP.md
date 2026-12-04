@@ -1,4 +1,16 @@
 # ROADMAP
+- [x] **Account handoff documentation** (2026-12-04). The project moved from the original Claude account on a Mac to a new Claude Pro account running Claude Code in the cloud. Added `HANDOFF.md` at the repo root as the single entry point (current state, next steps, QA procedure, gotchas formerly kept in the old account's local memory, and a list of contradictions between older docs and the code). Added a "Start here" section to `CLAUDE.md`, and stale-doc banners to TECH_BIBLE, QA_BIBLE, LEVEL_BIBLE, TODO and KNOWN_BUGS. `qa/check-syntax.sh` passes. A live browser QA run was not possible in this session and is the first item for the next one.
+- [x] **December robustness, performance and dialogue batch** (2026-12-03, commits `a068eb0` to `3e3c8fa`). Recorded here after the fact; each commit message has the full root-cause detail.
+      - Self-hosted three.js, its addons and the Draco decoder in `vendor/`; low-power WebGL retry; pre-module error catcher; held keys cleared on blur, tab hide and Meta keyup.
+      - Main Stacks loose pages doubled to 18 with a two-speed paper flutter.
+      - Fixed the double-SPACE title freeze, keyboard-dead reply prompts (SPACE, A, 1, 2 now work), a negative-volume crossfade crash and a zero-size resize. Added a contact shadow. Added `qa/sim.js`.
+      - Distance LOD for off-world planets: Main Stacks 2,725 to 238 draw calls, 47 to 110 fps. Pixel ratio capped at 1.5. Chippy's book stack no longer sliced by the conversation floor.
+      - Removed the aim-prompt stutter from per-frame `dataset` writes; dialogue camera cuts on speaker change and holds a fixed shot; faster landing get-up; walk bob and footsteps synced to the walk clip.
+      - Real book covers restored from `5033f8a`, real titles in dialogue, books stand upright, back covers unmirrored. Added `qa/visual.js`, `frameSubject()` and `standNear()`.
+      - Chicago messenger pigeon no longer follows her to other worlds. Garden scene rewritten, and a humanizer pass over all dialogue.
+      - Fixed a SyntaxError that took the whole game down, and fixed `qa/check-syntax.sh` to parse with module semantics.
+      - Frame loop is crash-proof (a throw in `step()` recovers to `walk`); notice-state softlock after a warp fixed; far-side culling through layers. Added `qa/audit.js`.
+      - Still open: Pigeon Plaza about 1,900 draw calls against a 900 budget; Garden about 2.77M triangles.
 - [x] **Journal collage sizing/zoom pass + sheep resized down** (2026-07-18).
       Follow-up feedback on the same day's earlier sheep + journal work.
       (1) Stickers were still too small and polaroid photos rendered as tiny
