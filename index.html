@@ -678,7 +678,10 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   window.__fatal('The graphics card took a nap 😴', ['Refresh the page to wake it back up.']);
 });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// 2x on a retina panel is 4x the pixels, all of it through the bloom chain.
+// 1.5 is the usual sweet spot: ~44% fewer pixels, no visible softening at this
+// chunky art style.
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.14;
 document.body.appendChild(renderer.domElement);
@@ -4093,6 +4096,37 @@ function addBody(b){
 // main worlds - jumped directly world-to-world, no mini-moons in between
 const worldRefs = {};
 WORLD_DEFS.forEach((def, wi) => addBody({ ...def, isWorld:true, worldIndex:wi }));
+/* ---------- distance LOD ----------
+   All five worlds are built up front and every one stays in the scene, so they
+   can be seen from each other as planets in the sky. That also meant ~13,700
+   meshes were submitted every frame, and standing on Main Stacks cost 2,725
+   draw calls - which is what made the game stutter. Worse, the dialogue
+   typewriter advances on clamped frame time, so a bad frame rate also made the
+   text crawl: one root cause, two complaints.
+
+   A world you are not standing on keeps its planet sphere (children[0]) and
+   drops its surface detail. That is the same distance-LOD trade Genshin makes
+   for its scenery, scaled to a game whose "distance" is another planet.
+
+   It only ever re-shows what IT hid, so a collected book or a dismissed NPC
+   stays hidden - the same contract restoreObstacles() uses. */
+let lodExtraWorld = null;          // destination stays detailed mid-leap
+function applyWorldLOD(){
+  bodies.forEach((b, i) => {
+    if (!b.isWorld) return;
+    const show = (i === curI) || (i === lodExtraWorld);
+    if (b._lodShown === show) return;
+    b._lodShown = show;
+    if (show){
+      for (const c of b._lodHidden || []) c.visible = true;
+      b._lodHidden = null;
+    } else {
+      const hidden = [];
+      b.group.children.forEach((c, ci) => { if (ci > 0 && c.visible){ c.visible = false; hidden.push(c); } });
+      b._lodHidden = hidden;
+    }
+  });
+}
 const chain = [0, 1, 2, 3];
 chain.forEach((bi, ci) => { bodies[bi].chainNext = ci < chain.length-1 ? chain[ci+1] : null; });
 // Mission-gating: you cannot aim/lock the next world until the current world's
@@ -5452,6 +5486,11 @@ const X_AXIS = new THREE.Vector3(1,0,0), Y_AXIS = new THREE.Vector3(0,1,0),
       Z_AXIS = new THREE.Vector3(0,0,1);
 const orientation = new THREE.Quaternion();
 let curI = 0;
+// Worlds are all built by now; curI only exists from here, so this is the
+// earliest point the LOD can decide which world keeps its detail. (Calling it
+// up beside the builders threw a temporal-dead-zone ReferenceError on curI and
+// took the whole module down with it.)
+applyWorldLOD();
 let state = 'intro';       // intro | walk | fly | talk | doodlesreunion | percyfly | finale
 // True for the gap between arrive(0) (which must set state='walk' for camera/
 // HUD setup) and the messenger pigeon's letter dialogue actually starting -
@@ -5590,7 +5629,28 @@ function enterConversationStage(npcObj, extraVisible=[]){
   // This is presentation-only; its exact local transform is restored later.
   const flatNpcWorld = new THREE.Vector3().copy(her.position).addScaledVector(toward, 4.5);
   npcObj.position.copy(npcObj.parent.worldToLocal(flatNpcWorld.clone()));
+  // Anything that hangs BELOW the NPC's own origin gets buried by the staged
+  // floor and is sliced off on screen - Chippy's dialogue anchor owns the
+  // stack of books he sits on, so talking to him showed a stack cut in half by
+  // a flat plane. Measure how far the NPC actually reaches below the floor
+  // along the surface normal, and lift it clear by exactly that much.
+  npcObj.updateWorldMatrix(true, true);
+  const npcBox = new THREE.Box3().setFromObject(npcObj);
+  if (!npcBox.isEmpty()){
+    const floorH = her.position.dot(up) - 0.015;
+    let lowest = Infinity;
+    for (const cx of [npcBox.min.x, npcBox.max.x])
+      for (const cy of [npcBox.min.y, npcBox.max.y])
+        for (const cz of [npcBox.min.z, npcBox.max.z])
+          lowest = Math.min(lowest, tmpStageV.set(cx, cy, cz).dot(up));
+    if (lowest < floorH){
+      const lift = floorH - lowest;
+      flatNpcWorld.addScaledVector(up, lift);
+      npcObj.position.copy(npcObj.parent.worldToLocal(flatNpcWorld.clone()));
+    }
+  }
 }
+const tmpStageV = new THREE.Vector3();
 function exitConversationStage(){
   const s = conversationStage; if (!s) return;
   scene.remove(s.floor);
@@ -5935,6 +5995,9 @@ function bezierCubicTangent(p0, c1, c2, p3, t, out){
 }
 function jumpTo(body){
   if (state !== 'walk' || !body) return;
+  // she is about to fly at it, so it needs its detail back before she arrives
+  lodExtraWorld = body.worldIndex;
+  applyWorldLOD();
   const p0 = her.position.clone();
   const n0 = herUp(V()).clone();
   const n1 = body.worldIndex === PIGEON_I
@@ -6828,6 +6891,8 @@ function finalizeLanding(){
 }
 function arrive(bi){
   curI = bi;
+  lodExtraWorld = null;
+  applyWorldLOD();
   playBgm(bi === GARDEN_I ? 'pixeltown' : 'executive', bi === GARDEN_I ? 3.5 : 1.5);
   state = 'walk';
   camYaw = 0;
@@ -8815,7 +8880,39 @@ window.__world = {
   // is still listed here while nobody is touching the keyboard is the "she
   // walks off on her own" bug - see clearHeldKeys().
   heldKeys(){ return Object.keys(keys).filter((k) => keys[k]); },
-  get target(){ return target ? (discoveredWorlds.has(target.worldIndex) ? target.name : '???') : null; },
+  // Honest perf probe. renderer.info resets on every renderer.render() call,
+  // and the scene draws through an EffectComposer (several passes per frame),
+  // so a naive read reports only the last fullscreen quad. Turn auto-reset
+  // off, count over real animation frames, and divide.
+  perf(ms = 1500){
+    const info = renderer.info;
+    info.autoReset = false;
+    info.reset();
+    let frames = 0;
+    const t0 = performance.now();
+    return new Promise((res) => {
+      const tick = () => {
+        frames++;
+        if (performance.now() - t0 < ms){ requestAnimationFrame(tick); return; }
+        const secs = (performance.now() - t0) / 1000;
+        let meshes = 0, visible = 0;
+        scene.traverse((o) => { if (o.isMesh || o.isInstancedMesh){ meshes++; if (o.visible) visible++; } });
+        const out = {
+          world: bodies[curI].name,
+          fps: +(frames/secs).toFixed(1),
+          drawCallsPerFrame: Math.round(info.render.calls / frames),
+          trianglesPerFrame: Math.round(info.render.triangles / frames),
+          meshesInScene: meshes, visibleMeshes: visible,
+          geometries: info.memory.geometries, textures: info.memory.textures,
+          programs: info.programs ? info.programs.length : null,
+          pixelRatio: renderer.getPixelRatio(),
+        };
+        info.autoReset = true;
+        res(out);
+      };
+      requestAnimationFrame(tick);
+    });
+  },
   pos(){ return her.position.toArray().map(v => +v.toFixed(2)); },
   lookAt(x, y, z){                  // point the raw camera at a world position (debug only)
     camera.lookAt(x, y, z);
