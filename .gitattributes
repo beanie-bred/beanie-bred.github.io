@@ -11,3 +11,21 @@ game-assets/**/*.glb -filter -diff -merge -text
 game-assets/**/*.gltf -filter -diff -merge -text
 logo.png -filter -diff -merge -text
 stickers/**/*.png -filter -diff -merge -text
+
+# Older reference files that were committed as regular git blobs before the
+# LFS rules above existed. Without these exemptions the LFS clean filter makes
+# every one of them show as modified in a fresh checkout. They are not served
+# by the game. True LFS files elsewhere (for example references/character
+# designs/chippy/ and references/cucumber-model.png) are deliberately not listed.
+percy/*.png -filter -diff -merge -text
+percy/*.obj -filter -diff -merge -text
+references/character[[:space:]]designs/*.png -filter -diff -merge -text
+references/character[[:space:]]designs/character[[:space:]]designs/beanie/*.png -filter -diff -merge -text
+references/character[[:space:]]designs/character[[:space:]]designs/beanie/*.blend -filter -diff -merge -text
+references/character[[:space:]]designs/character[[:space:]]designs/beanie/*.blend1 -filter -diff -merge -text
+references/character[[:space:]]designs/character[[:space:]]designs/body-shape/*.png -filter -diff -merge -text
+references/character[[:space:]]designs/character[[:space:]]designs/body-shape/character-types/*.png -filter -diff -merge -text
+references/character[[:space:]]designs/character[[:space:]]designs/bred/*.png -filter -diff -merge -text
+references/character[[:space:]]designs/pigeon[[:space:]]designs/other-pigeons/*.png -filter -diff -merge -text
+references/character[[:space:]]designs/pigeon[[:space:]]designs/percy/*.png -filter -diff -merge -text
+references/game-references/*.png -filter -diff -merge -text
