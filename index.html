@@ -358,6 +358,9 @@
     box-shadow:0 12px 38px rgba(0,0,0,.34)}
   #dialogName{font-weight:700;color:#8fd8d0;font-size:15px;margin-bottom:5px}
   #dialogText{font-size:clamp(15px,1.8vw,17px);line-height:1.55;min-height:26px;color:#f4f1ff}
+  .dialogChoiceKey{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;
+    margin-right:8px;border-radius:5px;background:rgba(255,255,255,.16);font-size:11px;font-weight:700;
+    vertical-align:middle;opacity:.85}
   #dialogNext{text-align:right;font-size:12px;color:#c9c3ea;margin-top:8px;
     animation:pulseTxt 1.4s ease-in-out infinite}
   /* Anchored to the dialogue box's own right edge (same 50%-centered,
@@ -722,6 +725,13 @@ scene.background = SPACE_BG_TEXTURE;
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 3000);
 camera.position.set(0, 8, 26);
 addEventListener('resize', () => {
+  // A collapsed window (minimised, hidden tab/pane, a 0-height container
+  // mid-layout) fires resize with innerWidth/innerHeight at 0. Passing that
+  // through sets a zero-size render target - which is what produces the
+  // "Framebuffer is incomplete: Attachment has zero size" flood - and makes
+  // camera.aspect 0/0 = NaN, corrupting the projection matrix so the view can
+  // come back black once the window is restored. Keep the last good size.
+  if (innerWidth < 1 || innerHeight < 1) return;
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -1121,10 +1131,16 @@ function playBgm(key, fadeSeconds=2.5){
     return;
   }
   const started = performance.now(), oldStart = old ? old.volume : 0;
+  // rAF hands the callback the timestamp of the START of the frame, which can
+  // predate the performance.now() captured a moment earlier on the same frame.
+  // That made (now-started) negative on the first tick, and assigning a
+  // negative volume throws IndexSizeError, which killed the fade mid-crossfade
+  // and left the outgoing track playing under the new one.
+  const vol = (v) => Math.min(1, Math.max(0, v));
   const fade = (now) => {
-    const p = Math.min(1, (now-started)/(fadeSeconds*1000));
-    next.volume = .52*p;
-    if (old) old.volume = oldStart*(1-p);
+    const p = vol((now-started)/(fadeSeconds*1000));
+    next.volume = vol(.52*p);
+    if (old) old.volume = vol(oldStart*(1-p));
     if (p < 1) bgmFadeFrame = requestAnimationFrame(fade);
     else {
       if (old){ old.pause(); old.currentTime = 0; }
@@ -2829,7 +2845,7 @@ function buildBooks(g, R){
         halo.material.opacity = 0.16 + 0.09*Math.sin(t*2 + ph);
       }
     });
-    giftBooks.push({ holder, dir: n.clone(), taken:false, color: GIFT_COLORS[i], title: GIFT_TITLES[i], idx:i });
+    giftBooks.push({ holder, beacon, halo, beam, dir: n.clone(), taken:false, color: GIFT_COLORS[i], title: GIFT_TITLES[i], idx:i });
   }
   return { chippy, chippyN, giftBooks, colliders,
     get chippyModel(){ return chippyModel; },
@@ -5145,6 +5161,32 @@ her.userData = {
   sit(v){ this.sitting = v; },
 };
 scene.add(her);
+/* ---------- contact shadow ----------
+   The scene has no shadow maps at all (five worlds, a curved surface and a
+   mobile budget make them a bad trade), so she read as hovering a few
+   centimetres above every planet. A soft radial blob parented at her feet
+   grounds her for almost nothing: one transparent circle, no extra pass.
+   depthWrite stays off and it sits just above the surface so it never
+   z-fights with the ground it is drawn on. */
+const contactShadow = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g2 = c.getContext('2d');
+  const grad = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(0,0,0,0.42)');
+  grad.addColorStop(0.55, 'rgba(0,0,0,0.20)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g2.fillStyle = grad; g2.fillRect(0, 0, 128, 128);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
+    new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(c), transparent:true,
+      depthWrite:false, opacity:0.85 }));
+  mesh.rotation.x = -Math.PI/2;
+  mesh.position.y = 0.035;
+  // No renderOrder override: three.js already draws transparent meshes after
+  // opaque ones, and forcing this to -1 drew the blob BEFORE the planet, which
+  // then painted straight over it - an invisible shadow.
+  her.add(mesh);
+  return mesh;
+})();
 let herMixer = null, herWalkAction = null, herRunAction = null, herIdleAction = null, herTalkAction = null, herUsingFallback = false;
 let herJumpLaunchAction = null, herJumpSoarAction = null, herJumpLandAction = null, herLandFallGetUpAction = null;
 let herWinterGroup = null;
@@ -6920,16 +6962,23 @@ function positionDialogChoices(){
 function showResponseChoices(line){
   dialog.awaitingChoice = true;
   const options = [line.text, line.alt || `I think… ${line.text}`];
+  dialog.choiceOptions = options;
   dialogChoicesEl.innerHTML = '';
   options.forEach((text, i) => {
     const button = document.createElement('button');
     button.className = 'dialogChoice';
     button.type = 'button';
-    button.textContent = text;
+    // Numbered so the keyboard shortcut below is discoverable rather than
+    // secret knowledge.
+    button.innerHTML = '<span class="dialogChoiceKey">' + (i+1) + '</span>' + text;
     button.addEventListener('click', () => chooseDialogResponse(text));
     dialogChoicesEl.appendChild(button);
   });
   dialogChoicesEl.classList.remove('hidden');
+  // advanceDialog() refuses to do anything while a choice is pending, so
+  // leaving "press SPACE" on screen told the player to press a key that does
+  // nothing and read exactly like the game had frozen.
+  dialogNextEl.textContent = 'pick a reply  (1 / 2)';
   positionDialogChoices();
 }
 function chooseDialogResponse(text){
@@ -6937,8 +6986,20 @@ function chooseDialogResponse(text){
   playButtonSound('choice');
   dialog.chosenResponses.set(dialog.idx, text);
   dialog.awaitingChoice = false;
+  dialog.choiceOptions = null;
   dialogChoicesEl.classList.add('hidden');
+  dialogNextEl.textContent = 'press SPACE \u25b8';
   showDialogLine();
+}
+// Keyboard route through a choice. Without this the only way past a reply
+// prompt was a mouse click, which is a dead end for anyone playing with the
+// arrow keys and SPACE like the rest of the game teaches.
+function chooseDialogByKey(i){
+  if (!dialog || !dialog.awaitingChoice || !dialog.choiceOptions) return false;
+  const text = dialog.choiceOptions[i];
+  if (text == null) return false;
+  chooseDialogResponse(text);
+  return true;
 }
 function startDialog(lines, onDone, opts={}){
   state = 'talk';
@@ -7337,11 +7398,20 @@ function updateTheEnd(dt){
 addEventListener('keydown', (e) => {
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   keys[e.key] = true;
+  if ((e.key === '1' || e.key === '2') && state === 'talk' && chooseDialogByKey(+e.key - 1)) return;
   if (e.key === ' ' || e.key === 'Enter'){
     if (state === 'intro') startJourney();
-    else if (state === 'talk') advanceDialog();
+    else if (state === 'talk'){ if (!chooseDialogByKey(0)) advanceDialog(); }
     else if (state === 'landing') finalizeLanding();
     else if (state === 'walk'){
+      // introLocked freezes WALKING in updateWalk(), but this branch used to
+      // ignore it entirely. Mashing SPACE on the title screen (the screen
+      // literally says to press it) starts the journey and then, in the ~950ms
+      // before the messenger pigeon spawns, fires again with state already
+      // 'walk' and Main Stacks already aim-locked - so she leapt off Chicago
+      // still intro-locked and arrived unable to move, forever. Hard freeze,
+      // reachable by anyone who presses the button twice.
+      if (introLocked) return;
       if (chippyNear) talkChippy();
       else if (bbakNear) talkBbak();
       else if (plazaNear) talkActivePigeon();
@@ -7351,8 +7421,8 @@ addEventListener('keydown', (e) => {
   }
   // A picks up items during play ("press A to select"), and accepts dialogue
   if (e.key === 'a' || e.key === 'A'){
-    if (state === 'talk') advanceDialog();
-    else if (state === 'walk' && pickTarget){
+    if (state === 'talk'){ if (!chooseDialogByKey(0)) advanceDialog(); }
+    else if (state === 'walk' && pickTarget && !introLocked){
       if (pickTarget.cuke) pickupCuke();
       else if (curI === 2) pickupFood(pickTarget);
       else pickupBook(pickTarget);
@@ -7804,6 +7874,7 @@ const dialogEl = document.getElementById('dialog');
 const dialogTextEl = document.getElementById('dialogText');
 const dialogNameEl = document.getElementById('dialogName');
 const dialogChoicesEl = document.getElementById('dialogChoices');
+const dialogNextEl = document.getElementById('dialogNext');
 const irisEl = document.getElementById('iris');
 const cardOverlay = document.getElementById('cardOverlay');
 
@@ -9007,6 +9078,9 @@ window.__world = {
   waitFor(ms){ return new Promise((r) => setTimeout(r, ms)); },
   start(){ startJourney(); },
   giftBooks(){ return worldRefs.books ? worldRefs.books.giftBooks.map(g => ({ taken:g.taken,
+    // beacon/halo/beam are the "come find me" signal - they must stay off
+    // until Chippy has actually asked for the books (qa/sim.js asserts this)
+    glowing: !!(g.beacon && g.beacon.visible),
     pos: g.holder.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)) })) : null; },
   booksQuest(){ return { ...booksQuest }; },
   plazaInfo(){ const h = plazaTargetHolder(); return {
