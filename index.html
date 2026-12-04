@@ -2808,7 +2808,15 @@ function buildBooks(g, R){
   const giftBooks = [];
   for (let i = 0; i < 5; i++){
     const holder = new THREE.Group();
+    // The book's wide faces - the ones carrying the cover art - are its top and
+    // bottom, so spinning it about the up-axis while it lay flat only ever
+    // showed the thin page edges. Stand it upright inside a spinner: the
+    // spinner turns about the surface normal, the book is tipped a quarter
+    // turn so a cover faces outward and sweeps past the camera as it rotates.
+    const spinner = new THREE.Group();
     const bk = makeBook(2.4);   // big, obvious
+    bk.rotation.x = -Math.PI/2;
+    spinner.add(bk);
     // The cover art goes on the two big faces of the book (BoxGeometry order is
     // +x,-x,+y,-y,+z,-z and the book is wide and flat, so +y/-y are the covers);
     // the edges stay the book's own colour so the page block still reads.
@@ -2818,8 +2826,8 @@ function buildBooks(g, R){
     const faceMat = () => mat(0xffffff, { map:coverTex, roughness:0.55, emissive:0xffffff,
       emissiveMap:coverTex, emissiveIntensity:0 });
     bk.children[0].material = [edgeMat(), edgeMat(), faceMat(), faceMat(), edgeMat(), edgeMat()];
-    bk.position.y = 1.4;        // lift the book up off the ground so it stands out
-    holder.add(bk);
+    spinner.position.y = 1.4;   // lift the book up off the ground so it stands out
+    holder.add(spinner);
     // glowing halo around the book
     const halo = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12),
       new THREE.MeshBasicMaterial({ color:GIFT_COLORS[i], transparent:true, opacity:0.2, depthWrite:false }));
@@ -2851,8 +2859,8 @@ function buildBooks(g, R){
     const bkMats = [].concat(bk.children[0].material);
     animators.push((t) => {
       if (!holder.visible) return;
-      bk.rotation.y = t*0.9 + ph;
-      bk.position.y = 1.4 + 0.2*Math.sin(t*1.6 + ph);
+      spinner.rotation.y = t*0.9 + ph;
+      spinner.position.y = 1.4 + 0.2*Math.sin(t*1.6 + ph);
       // Don't glow/beacon until Chippy has actually asked for these - she
       // shouldn't be able to spot the "glowy ones" before she even knows
       // to look for them.
@@ -6432,20 +6440,26 @@ const BRED_FAR = 8.5;   // fixed far distance between them during the wave
 const BRED_STRIDE_SPEED = 2.9;
 const CUT_HER = CONFIG.herName, CUT_BRED = CONFIG.yourName;   // 'Rachel 🐰' / 'Bred 🍞'
 // the reunion conversation (auto-plays; see cutsceneSayTick)
+/* Written to sound like two people, not a greeting card. The earlier version
+   had both of them explaining the metaphor out loud ("two fish that always
+   swim together", "they always find their way back to each other"), which is
+   what made it read as cringe: the scene already MEANS that, so saying it
+   flattens it. He points at the sky and lets slip something small and true
+   about himself instead, and the feeling sits underneath the words. */
 const CUT_STAR_TALK = [
-  { speaker:CUT_HER,  text:`Babe, look. The whole sky went pink. 🌸` },
-  { speaker:CUT_BRED, text:`See those stars right above us? That's Pisces. Two fish that always swim together.` },
-  { speaker:CUT_HER,  text:`And that little one, way out there, just starting to sparkle?` },
-  { speaker:CUT_BRED, text:`That's Gemini, jagi. The twins. They always find their way back to each other.` },
+  { speaker:CUT_HER,  text:`Babe. The sky just went pink. 🌸` },
+  { speaker:CUT_BRED, text:`It does that here. Those two, just above us — that's Pisces.` },
+  { speaker:CUT_HER,  text:`And the little one further out, the one that keeps blinking?` },
+  { speaker:CUT_BRED, text:`Gemini. I used to look for that one when I couldn't sleep.` },
 ];
 const CUT_LOVE_TALK = [
-  { speaker:CUT_HER,  text:`I missed you so much, jagi. Every single day.` },
-  { speaker:CUT_BRED, text:`I know, babe. I came all this way just to find you again.` },
-  { speaker:CUT_BRED, text:`I thought about you the whole time I was gone.` },
-  { speaker:CUT_HER,  text:`I love you, babe. I always will. 🍞🩷` },
+  { speaker:CUT_HER,  text:`I wasn't sure you'd actually be here.` },
+  { speaker:CUT_BRED, text:`I said I would be.` },
+  { speaker:CUT_BRED, text:`I kept a list of things to tell you, jagi. It got long.` },
+  { speaker:CUT_HER,  text:`Then start with the first one. 🩷` },
 ];
 const CUT_LETTER_LINE = [
-  { speaker:CUT_BRED, text:`I wrote you something, jagi. There was too much to say out loud.` },
+  { speaker:CUT_BRED, text:`The rest of it I wrote down. I'm better on paper.` },
 ];
 // ---- auto-playing cutscene dialogue: drives the normal dialog box but keeps
 // state==='bredcutscene', so the romantic sway camera keeps running underneath.
@@ -6978,6 +6992,13 @@ function finalizeLanding(){
   arrive(bi);
 }
 function arrive(bi){
+  // Bred's messenger pigeon is parented to the SCENE (it swoops in through the
+  // air, so it cannot hang off Chicago's rotating group) and only two code
+  // paths used to dismiss it. Any other way of leaving Chicago - a warp, a
+  // debug goto, an interrupted letter - carried it to the next world, where a
+  // Chicago-only character stood around on Main Stacks. Leaving Chicago at all
+  // now ends it, whatever route was taken.
+  if (bi !== 0 && chicagoMessenger) dismissChicagoMessenger();
   curI = bi;
   lodExtraWorld = null;
   applyWorldLOD();
