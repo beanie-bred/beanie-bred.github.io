@@ -1,5 +1,7 @@
 # TECH BIBLE
 
+> ⚠️ Stale (noted 2026-12-04). three.js is now self-hosted in `vendor/`, the game loads real GLB models, and `index.html` is about 9,600 lines. See `HANDOFF.md` at the repo root for the current architecture.
+
 ## Stack
 Single self-contained index.html. Three.js r160 via CDN importmap. No build
 step, no assets — all geometry/materials/audio generated in code. Works from

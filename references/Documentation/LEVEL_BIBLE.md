@@ -1,5 +1,7 @@
 # LEVEL BIBLE
 
+> ⚠️ Stale (noted 2026-12-04). The moons and the sea world were removed and every position and radius has changed. See `STORYLINE.md` and `HANDOFF.md`.
+
 Chain: W0 Chicago → m0 Mochi → m1 Sorbet → W1 Books → m2 Taffy → m3 Macaron →
 W2 Cucumber → m4 Pudding → m5 Custard → W3 Deep Blue → m6 Jelly → m7 Waffle →
 W4 Pigeon Plaza → (Percy flight, no jump) → W5 Garden.

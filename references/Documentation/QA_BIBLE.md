@@ -1,5 +1,7 @@
 # QA BIBLE
 
+> ⚠️ Stale (noted 2026-12-04). The chain is now 4 hops plus the Percy flight, and QA uses `qa/check-syntax.sh`, `qa/sim.js`, `qa/audit.js` and `qa/visual.js`. See section 5 of `HANDOFF.md` at the repo root for the current procedure.
+
 ## Definition of done
 Runs with ZERO console errors/warnings through: title → SPACE → 12 real
 aim-locked hops → Percy talk/ride/iris → Garden (bg switches, birthday melody)
