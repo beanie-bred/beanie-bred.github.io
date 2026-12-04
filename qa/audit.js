@@ -193,7 +193,12 @@ async function start(opts = {}){
       R.pass = p;
       try { await runPass(p, fuzzPerWorld); }
       catch (err){ R.failures.push(`[HARNESS] pass ${p} threw: ${err && err.message}`); }
-      if (p === 0){ const m = await W().perf(400); mem0.geo = m.geometries; mem0.tex = m.textures; }
+      // Baseline after the SECOND pass, not the first. Far-side culling means
+      // geometry is uploaded the first time the camera actually sees it, and
+      // the fuzzer keeps revealing new angles during pass 1. Measured from
+      // pass 0 that lazy first upload read as a leak; a real leak keeps
+      // growing after everything has been seen, which this still catches.
+      if (p === Math.min(1, passes - 2)){ const m = await W().perf(400); mem0.geo = m.geometries; mem0.tex = m.textures; }
       if (p === passes - 1){
         const m = await W().perf(400);
         check(m.geometries < mem0.geo * 1.6 + 60, 'LEAK',
