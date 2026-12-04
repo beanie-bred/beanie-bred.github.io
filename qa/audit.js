@@ -54,9 +54,16 @@ async function enterWorld(i){
 async function checkGeometry(i){
   const p = W().pos(), b = W().curBodyDebug();
   check(p.every(Number.isFinite), 'GEOMETRY', `w${i}: non-finite position ${p}`);
+  // Surface distance only means something while she is standing ON a world.
+  // Mid-leap ('fly'/'jump') and during the arrival orbit she is legitimately
+  // tens of units out, and asserting it there was the harness being wrong -
+  // the same false positive qa/sim.js had to learn.
+  const onGround = W().state === 'walk' || W().state === 'talk';
   const d = Math.hypot(p[0]-b.center[0], p[1]-b.center[1], p[2]-b.center[2]);
-  check(d > b.r - 1.5, 'GEOMETRY', `w${i}: sunk into the surface (${d.toFixed(1)} vs r=${b.r})`);
-  check(d < b.r + 12,  'GEOMETRY', `w${i}: floating off the surface (${d.toFixed(1)} vs r=${b.r})`);
+  if (onGround){
+    check(d > b.r - 1.5, 'GEOMETRY', `w${i}: sunk into the surface (${d.toFixed(1)} vs r=${b.r})`);
+    check(d < b.r + 12,  'GEOMETRY', `w${i}: floating off the surface (${d.toFixed(1)} vs r=${b.r})`);
+  }
   const cam = W().camDebug();
   check(Number.isFinite(cam.camYaw) && Number.isFinite(cam.camPitch) && Number.isFinite(cam.camDist),
     'GEOMETRY', `w${i}: camera has NaN (${JSON.stringify(cam)})`);

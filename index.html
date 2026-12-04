@@ -2822,10 +2822,21 @@ function buildBooks(g, R){
     // the edges stay the book's own colour so the page block still reads.
     const coverTex = coverLoader.load(GIFT_COVERS[i % GIFT_COVERS.length]);
     coverTex.colorSpace = THREE.SRGBColorSpace;
+    // A box's two opposite faces have mirrored UVs, so putting the SAME
+    // texture on both printed the title backwards on one side - and since the
+    // book now stands up and rotates, that backwards side sweeps past the
+    // camera every turn. The back face gets its own copy flipped on U.
+    const backTex = coverTex.clone();
+    backTex.colorSpace = THREE.SRGBColorSpace;
+    backTex.wrapS = THREE.RepeatWrapping;
+    backTex.repeat.x = -1;
+    backTex.offset.x = 1;
+    backTex.needsUpdate = true;
     const edgeMat = () => mat(GIFT_COLORS[i], { roughness:0.5, emissive:GIFT_COLORS[i], emissiveIntensity:0 });
-    const faceMat = () => mat(0xffffff, { map:coverTex, roughness:0.55, emissive:0xffffff,
-      emissiveMap:coverTex, emissiveIntensity:0 });
-    bk.children[0].material = [edgeMat(), edgeMat(), faceMat(), faceMat(), edgeMat(), edgeMat()];
+    const faceMat = (tex) => mat(0xffffff, { map:tex, roughness:0.55, emissive:0xffffff,
+      emissiveMap:tex, emissiveIntensity:0 });
+    bk.children[0].material = [edgeMat(), edgeMat(),
+      faceMat(coverTex), faceMat(backTex), edgeMat(), edgeMat()];
     spinner.position.y = 1.4;   // lift the book up off the ground so it stands out
     holder.add(spinner);
     // glowing halo around the book
@@ -6251,6 +6262,9 @@ function startNotice(targetPos, subject, npcObj=null){
   noticeBubbleEl.classList.add('portrait', 'show');
 }
 function updateNotice(dt){
+  // state can outlive the object: a warp nulls `notice` while 'notice' is
+  // still the current state, and this function then threw every frame.
+  if (!notice){ state = 'walk'; noticeBubbleEl.classList.remove('portrait', 'show'); return; }
   notice.t += dt;
   const targetPos = notice.npcObj && notice.npcObj.isObject3D
     ? notice.npcObj.getWorldPosition(cB) : cB.copy(notice.targetPos);
@@ -8891,8 +8905,55 @@ function maybeShoot(dt){
 /* ---------- main loop ---------- */
 const clock = new THREE.Clock();
 let simT = 0;
+/* Occlusion culling, planet edition.
+
+   Standing on Pigeon Plaza cost 2113 draw calls a frame and the Garden pushed
+   2.8M triangles, because every object on the FAR side of the globe is still
+   submitted: it sits inside the view frustum, so three.js keeps it, and the
+   GPU rasterises it only to have the planet's own body win the depth test.
+   Nobody can ever see those objects.
+
+   Layers, not .visible: the game, the world LOD and the conversation stage all
+   drive .visible for their own reasons, and a fourth writer would fight them.
+   Moving an object to layer 1 takes it out of the camera's render without
+   touching any state those three own. Throttled, with a generous margin so
+   nothing pops at the horizon. */
+const CULL_LAYER = 1;
+let farSideCulled = [];
+let cullTick = 0;
+const cullA = new THREE.Vector3(), cullB = new THREE.Vector3();
+function updateFarSideCull(){
+  if ((cullTick++ % 8) !== 0) return;
+  const b = bodies[curI];
+  if (!b || !b.isWorld || !b.group) return;
+  for (const c of farSideCulled) c.layers.set(0);
+  farSideCulled.length = 0;
+  cullA.subVectors(camera.position, b.center);
+  if (cullA.lengthSq() < 1e-6) return;
+  cullA.normalize();
+  // Orbiting things (pigeons, clouds, loose pages) hang off a pivot Group that
+  // sits at the PLANET CENTRE, so the pivot's own world position is the centre
+  // and the first version of this skipped every one of them - which is why
+  // Pigeon Plaza barely improved. Descend one level into anything parked at
+  // the centre and test the real objects instead.
+  const consider = (c) => {
+    if (!c.visible) return;
+    c.getWorldPosition(cullB);
+    cullB.sub(b.center);
+    if (cullB.lengthSq() < 0.25){                 // a pivot, not a placed object
+      if (c.children) for (const g of c.children) consider(g);
+      return;
+    }
+    // -0.35 keeps a wide band past the horizon on screen, so the cull line is
+    // always well behind what the camera can actually see.
+    if (cullB.normalize().dot(cullA) < -0.35){ c.layers.set(CULL_LAYER); farSideCulled.push(c); }
+  };
+  const kids = b.group.children;
+  for (let i = 1; i < kids.length; i++) consider(kids[i]);
+}
 function step(dt){
   simT += dt;
+  updateFarSideCull();
   const t = simT;
   updateBgmDucking(dt);
   for (const fn of animators) fn(t, dt);
@@ -8969,11 +9030,36 @@ function step(dt){
 let debugFreeze = false;      // when true, the loop stops stepping/rendering so a
                                // one-off debug camera shot (framePoint/lookAt) survives
                                // long enough for an external screenshot to capture it.
+/* A throw anywhere inside step() used to kill requestAnimationFrame outright:
+   the picture freezes, input does nothing, and the only way out is a reload.
+   For something someone is opening as a gift that is the worst possible
+   failure, and it is reachable - updateNotice() dereferences `notice`, and
+   another path nulls it without clearing the state.
+
+   So: catch it, drop whatever cutscene was mid-flight, and put her back on her
+   feet in 'walk'. The frame is lost, the game is not. It reports once rather
+   than spamming, and the next frame carries on. */
+let loopErrors = 0;
+function recoverFromLoopError(err){
+  loopErrors++;
+  if (loopErrors <= 3) console.error('[recovered] frame step failed in state "' + state + '":', err);
+  notice = null; landing = null; flight = null; percyFly = null;
+  cukeReveal = null; bredGreet = null;
+  if (state !== 'walk' && state !== 'intro' && state !== 'talk'){
+    state = 'walk';
+    if (noticeBubbleEl) noticeBubbleEl.classList.remove('portrait', 'show');
+  }
+}
 function tick(){
   requestAnimationFrame(tick);
   if (debugFreeze) return;
-  step(Math.min(clock.getDelta(), 0.05));
-  renderScene();
+  try {
+    step(Math.min(clock.getDelta(), 0.05));
+    renderScene();
+  } catch (err){
+    recoverFromLoopError(err);
+    try { renderScene(); } catch (e2){ /* a second failure: skip this frame */ }
+  }
 }
 tick();
 
