@@ -611,6 +611,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Loader for real (Blender/Rodin-authored) character models, sitting alongside
 // the procedural geometry factories below. Models are Draco-compressed .glb
@@ -1791,56 +1792,83 @@ function animAvatar(av, t, dt){
 }
 
 /* ═══════════════ CREATURES ═══════════════ */
+/* Plush pigeon, built from 5 meshes instead of 15.
+
+   Pigeon Plaza holds 520 ground pigeons and 42 fliers. At 15 meshes each that
+   was ~8,400 draw calls of pigeon alone, the main reason the plaza blew its
+   budget. The parts that never move relative to each other are baked into one
+   vertex-coloured geometry per group: body (body, chest, tail, feet), head
+   (head, ring, beak), eyes (eyes + glints, kept glossy) and one per wing.
+   The animated hierarchy is unchanged - userData.head and userData.wings are
+   still the Groups every animator moves - so nothing that drives a pigeon
+   needs to know. Geometry is cached per colour variant and the three
+   materials are shared; nothing disposes or recolours a pigeon's parts. */
+const PIGEON_MATS = {
+  matte: new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.95, metalness:0 }),
+  eyes:  new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.25, metalness:0 }),
+};
+const pigeonGeoCache = new Map();
+function bakePigeonPart(g, color, pos, rot, scl){
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3(...(pos || [0,0,0])),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0,0,0]))),
+    new THREE.Vector3(...(scl || [1,1,1])));
+  g.applyMatrix4(m);
+  const c = new THREE.Color(color), n = g.attributes.position.count;
+  const arr = new Float32Array(n*3);
+  for (let i = 0; i < n; i++){ arr[i*3] = c.r; arr[i*3+1] = c.g; arr[i*3+2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+function pigeonGeometries(C, stripes){
+  const key = [C.body, C.head, C.ring, C.chest, stripes ? 1 : 0].join('|');
+  let G = pigeonGeoCache.get(key);
+  if (G) return G;
+  const bodyParts = [
+    bakePigeonPart(new THREE.SphereGeometry(0.32, 16, 14), C.body, [0,0.28,0], null, [1,0.95,1.18]),
+    bakePigeonPart(new THREE.SphereGeometry(0.15, 10, 8), 0x9aa0ac, [0,0.24,-0.4], [-0.35,0,0], [0.85,0.4,1.5]),
+  ];
+  if (C.chest) bodyParts.push(bakePigeonPart(new THREE.SphereGeometry(0.2, 12, 10), C.chest, [0,0.24,0.22], null, [1.1,0.9,0.8]));
+  for (const fx of [-0.08, 0.08])
+    bodyParts.push(bakePigeonPart(new THREE.SphereGeometry(0.05, 8, 6), 0xe08f8f, [fx,0.03,0.16], null, [1,0.5,1.7]));
+  // head-local coordinates (the head Group sits at 0, 0.58, 0.16)
+  const headParts = [
+    bakePigeonPart(new THREE.SphereGeometry(0.19, 14, 12), C.head),
+    bakePigeonPart(new THREE.TorusGeometry(0.14, 0.05, 8, 16), C.ring, [0,-0.12,-0.04], [Math.PI/2 - 0.25,0,0]),
+    bakePigeonPart(new THREE.ConeGeometry(0.045, 0.12, 8), 0x6a6a72, [0,0,0.20], [Math.PI/2,0,0]),
+    bakePigeonPart(new THREE.SphereGeometry(0.024, 6, 6), 0xf2f2ee, [0,0.02,0.18]),
+  ];
+  const eyeParts = [];
+  for (const ex of [-0.088, 0.088]){
+    eyeParts.push(bakePigeonPart(new THREE.SphereGeometry(0.052, 12, 10), 0x181410, [ex,0.05,0.14]));
+    eyeParts.push(bakePigeonPart(new THREE.SphereGeometry(0.017, 6, 6), 0xffffff, [ex + (ex > 0 ? 0.016 : -0.016),0.077,0.178]));
+  }
+  const wing = (s) => {
+    const parts = [bakePigeonPart(new THREE.SphereGeometry(0.2, 12, 10), C.body, [s*0.07,-0.02,-0.06], null, [0.45,0.75,1.25])];
+    if (stripes) for (let st = 0; st < 2; st++)
+      parts.push(bakePigeonPart(new THREE.BoxGeometry(0.09, 0.05, 0.1), 0x4a4e58, [s*0.08,-0.05 - st*0.06,-0.26 - st*0.04]));
+    return mergeGeometries(parts);
+  };
+  G = { body:mergeGeometries(bodyParts), head:mergeGeometries(headParts),
+        eyes:mergeGeometries(eyeParts), wingL:wing(-1), wingR:wing(1) };
+  pigeonGeoCache.set(key, G);
+  return G;
+}
 function plushPigeon(colors={}, o={}){
   const C = { body:0xccd0d8, head:0x3f9aa8, ring:0x5a5490, chest:null, ...colors };
+  const G = pigeonGeometries(C, !!o.stripes);
   const g = new THREE.Group();
-  const bodyM = mat(C.body, { roughness:0.95 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), bodyM);
-  body.scale.set(1, 0.95, 1.18); body.position.y = 0.28; g.add(body);
-  if (C.chest){
-    const ch = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), mat(C.chest, { roughness:0.95 }));
-    ch.scale.set(1.1, 0.9, 0.8); ch.position.set(0, 0.24, 0.22); g.add(ch);
-  }
-  // Head group: everything that should peck/bob TOGETHER (head, eyes, beak,
-  // ring) lives under one group instead of as loose siblings of `g` - the
-  // peck animator only ever moved the bare head sphere, so the eyes/beak
-  // stayed floating in place while the head dipped away from them.
+  g.add(new THREE.Mesh(G.body, PIGEON_MATS.matte));
+  // Head group: everything that should peck/bob TOGETHER lives under it.
   const head = new THREE.Group();
   head.position.set(0, 0.58, 0.16); g.add(head);
-  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), mat(C.head, { roughness:0.95 }));
-  head.add(headMesh);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.05, 8, 16), mat(C.ring, { roughness:0.95 }));
-  ring.position.set(0, -0.12, -0.04); ring.rotation.x = Math.PI/2 - 0.25; head.add(ring);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 8), mat(0x6a6a72));
-  beak.rotation.x = Math.PI/2; beak.position.set(0, 0, 0.20); head.add(beak);
-  const beakTip = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), mat(0xf2f2ee));
-  beakTip.position.set(0, 0.02, 0.18); head.add(beakTip);
-  // big cute eyes (with a white glint) that read clearly from a distance
-  for (const ex of [-0.088, 0.088]){
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), mat(0x181410, { roughness:0.25 }));
-    e.position.set(ex, 0.05, 0.14); head.add(e);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 6),
-      new THREE.MeshBasicMaterial({ color:0xffffff }));
-    glint.position.set(ex + (ex > 0 ? 0.016 : -0.016), 0.077, 0.178); head.add(glint);
-  }
+  head.add(new THREE.Mesh(G.head, PIGEON_MATS.matte));
+  head.add(new THREE.Mesh(G.eyes, PIGEON_MATS.eyes));
   const wings = [];
   for (const s of [-1, 1]){
     const p = new THREE.Group(); p.position.set(s*0.24, 0.34, -0.02); g.add(p);
-    const w = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), bodyM);
-    w.scale.set(0.45, 0.75, 1.25); w.position.set(s*0.07, -0.02, -0.06); p.add(w);
-    if (o.stripes){
-      for (let st = 0; st < 2; st++){
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.1), mat(0x4a4e58));
-        stripe.position.set(s*0.08, -0.05 - st*0.06, -0.26 - st*0.04); p.add(stripe);
-      }
-    }
+    p.add(new THREE.Mesh(s < 0 ? G.wingL : G.wingR, PIGEON_MATS.matte));
     wings.push(p);
-  }
-  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), mat(0x9aa0ac));
-  tail.scale.set(0.85, 0.4, 1.5); tail.position.set(0, 0.24, -0.4); tail.rotation.x = -0.35; g.add(tail);
-  for (const fx of [-0.08, 0.08]){
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(0xe08f8f));
-    foot.scale.set(1, 0.5, 1.7); foot.position.set(fx, 0.03, 0.16); g.add(foot);
   }
   g.userData = { wings, head };
   return g;
@@ -2897,6 +2925,90 @@ function buildBooks(g, R){
       angularOpen:mazeAngularOpen, radialOpen:mazeRadialOpen } };
 }
 
+/* Instanced fields split into regional chunks.
+
+   A field of grass or flowers that wraps a whole planet as ONE InstancedMesh
+   can never be culled: its bounds are the planet, so it is always on screen
+   and its far half is always drawn. The Garden pushed 2.8M triangles a frame
+   that way. InstancedChunks collects the instances, then finalize() sorts
+   them into CHUNK_DIRS regional InstancedMeshes, each with tight bounds, so
+   frustum culling and the far-side cull can drop whole regions.
+
+   It keeps the slice of the InstancedMesh API the game actually uses
+   (setMatrixAt, setColorAt, instanceMatrix/instanceColor.needsUpdate) and
+   maps the original index to its chunk, so the flower sway and Bred's
+   flower-parting cutscene work unchanged. */
+const CHUNK_DIRS = (() => {
+  const n = 24, out = [], ga = Math.PI*(3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++){
+    const y = 1 - (i + 0.5)/n*2, r = Math.sqrt(1 - y*y);
+    out.push(new THREE.Vector3(Math.cos(ga*i)*r, y, Math.sin(ga*i)*r));
+  }
+  return out;
+})();
+class InstancedChunks {
+  constructor(geo, material, count, parent, dynamic = false){
+    Object.assign(this, { geo, material, count, parent, dynamic });
+    this.mats = new Float32Array(count*16);
+    this.written = new Uint8Array(count);
+    this.cols = null;
+    this.instanceMatrix = { needsUpdate:false };   // per-chunk flags are set directly
+    this.instanceColor = null;
+    this.chunkOf = null;
+  }
+  setMatrixAt(i, m){
+    if (this.chunkOf){
+      const c = this.chunkOf[i];
+      if (c < 0) return;
+      const mesh = this.meshes[c];
+      mesh.setMatrixAt(this.localOf[i], m);
+      mesh.instanceMatrix.needsUpdate = true;
+      return;
+    }
+    m.toArray(this.mats, i*16); this.written[i] = 1;
+  }
+  setColorAt(i, c){
+    if (!this.cols){ this.cols = new Float32Array(this.count*3); this.instanceColor = { needsUpdate:false }; }
+    if (this.chunkOf){
+      const k = this.chunkOf[i];
+      if (k >= 0){ this.meshes[k].setColorAt(this.localOf[i], c); this.meshes[k].instanceColor.needsUpdate = true; }
+      return;
+    }
+    c.toArray(this.cols, i*3);
+  }
+  finalize(){
+    const nC = CHUNK_DIRS.length, buckets = Array.from({ length:nC }, () => []);
+    const d = new THREE.Vector3();
+    this.chunkOf = new Int16Array(this.count).fill(-1);
+    this.localOf = new Int32Array(this.count);
+    for (let i = 0; i < this.count; i++){
+      if (!this.written[i]) continue;          // never placed: stays out of every chunk
+      d.set(this.mats[i*16+12], this.mats[i*16+13], this.mats[i*16+14]);
+      if (d.lengthSq() < 1e-8) continue;
+      d.normalize();
+      let best = 0, bestDot = -2;
+      for (let k = 0; k < nC; k++){ const v = CHUNK_DIRS[k].dot(d); if (v > bestDot){ bestDot = v; best = k; } }
+      this.chunkOf[i] = best; this.localOf[i] = buckets[best].length; buckets[best].push(i);
+    }
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    this.meshes = buckets.map((idx) => {
+      const im = new THREE.InstancedMesh(this.geo, this.material, Math.max(1, idx.length));
+      im.count = idx.length;
+      if (this.dynamic) im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      idx.forEach((gi, li) => {
+        im.setMatrixAt(li, m.fromArray(this.mats, gi*16));
+        if (this.cols) im.setColorAt(li, c.fromArray(this.cols, gi*3));
+      });
+      im.computeBoundingSphere();
+      im.userData.chunked = true;
+      if (idx.length) this.parent.add(im);
+      return im;
+    });
+    this.mats = null; this.written = null;
+    return this;
+  }
+}
+
 function grassField(g, R, count, color, skipN=null, skipAng=0){
   // soft rounded "velvet tuft" instead of a spiky blade - reads like short
   // brushed fleece rather than individual grass blades (see ART_BIBLE.md).
@@ -2906,7 +3018,7 @@ function grassField(g, R, count, color, skipN=null, skipAng=0){
   // at a far lower resolution.
   const blade = new THREE.CapsuleGeometry(0.1, 0.22, 1, 4);
   blade.translate(0, 0.21, 0);
-  const im = new THREE.InstancedMesh(blade, mat(color, { roughness:0.97 }), count);
+  const im = new InstancedChunks(blade, mat(color, { roughness:0.97 }), count, g);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < count; i++){
     let n = randDir();
@@ -2920,8 +3032,7 @@ function grassField(g, R, count, color, skipN=null, skipAng=0){
     dummy.updateMatrix();
     im.setMatrixAt(i, dummy.matrix);
   }
-  g.add(im);
-  return im;
+  return im.finalize();
 }
 
 function buildCucumber(g, R){
@@ -3655,14 +3766,14 @@ function buildGarden(g, R, ctx){
       place(n, placed); placed++;
     }
   }
+  const flowerFields = [];   // InstancedChunks, finalized once every flower is placed
   function instanced(geo, color, count, colors=null){
     const m = mat(colors ? 0xffffff : color, { roughness:0.8 });
     if (geo === 'puff') { geo = new THREE.SphereGeometry(0.34, 7, 5); m.flatShading = true; }
-    const im = new THREE.InstancedMesh(geo, m, count);
     // These matrices are rewritten every frame for the handful of flowers near
     // Beanie (see the sway animator below), so hint the driver accordingly.
-    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    g.add(im);
+    const im = new InstancedChunks(geo, m, count, g, true);
+    flowerFields.push(im);
     return im;
   }
   const TULIP = [PALETTE.softPink, PALETTE.mutedMustard, PALETTE.mutedLavender, PALETTE.warmPeach, 0xe6b8c4];
@@ -3670,7 +3781,9 @@ function buildGarden(g, R, ctx){
   const ROSE  = [0xd9899e, PALETTE.softPink, 0xe8d4d8, PALETTE.warmPeach];
   const col = new THREE.Color();
   // stems for everything
-  const stemGeo = new THREE.CylinderGeometry(0.03, 0.045, 0.5, 6);
+  // open-ended: the foot is buried and the top is under a flower head, so the
+  // two caps were 12 never-seen triangles on each of 18,000 stems
+  const stemGeo = new THREE.CylinderGeometry(0.03, 0.045, 0.5, 6, 1, true);
   stemGeo.translate(0, 0.25, 0);
   const FLOWER_COUNT = 18000;
   const stems = instanced(stemGeo, 0x5f9f56, FLOWER_COUNT);
@@ -3746,6 +3859,7 @@ function buildGarden(g, R, ctx){
   const cCone = instanced(callaGeo, 0xfdf8f0, 2300);
   const cSpad = instanced(spadGeo, 0xf2c94a, 2300);
   heads(cCone, 2300, 0.58, 1, null, cSpad, 0.62, 1);
+  for (const f of flowerFields) f.finalize();
 
   // ---------- the big white couch ----------
   const couch = new THREE.Group();
@@ -6639,6 +6753,31 @@ function updateBredCutscene(dt){
   // hidden the render loop pauses, so bc.t simply freezes and resumes - the
   // cutscene never fast-forwards or skips the typed dialogue.
   bc.t += sdt;
+  // The stage cleared at the start covers the couple, Bred's path and the
+  // friends, but the camera moves between beats and random flowers right in
+  // front of the lens kept blocking the shot. Several times a second, clear
+  // the ground under the sightline from the camera to the couple.
+  bc.lensClearT = (bc.lensClearT || 0) - sdt;
+  if (bc.lensClearT <= 0 && worldRefs.garden && worldRefs.garden.clearStage){
+    bc.lensClearT = 0.2;
+    const gb = bodies[GARDEN_I];
+    // Only a low camera can have a flower in front of the lens, and only the
+    // first few units of ground ahead of it; clearing further out would punch
+    // bald patches into the meadow the shot is looking at.
+    if (camera.position.distanceTo(gb.center) - gb.r < 5){
+      const mid = new THREE.Vector3().lerpVectors(her.position, bredG.getWorldPosition(new THREE.Vector3()), 0.5);
+      const dir = mid.sub(camera.position);
+      const reach = Math.min(4.5, dir.length()*0.6);
+      dir.normalize();
+      const clears = [];
+      for (let d = 0; d <= reach; d += 1.5){
+        const p = camera.position.clone().addScaledVector(dir, d);
+        p.sub(gb.center).normalize().multiplyScalar(gb.r).add(gb.center);   // down onto the ground
+        clears.push({ p, r: 1.8 });
+      }
+      worldRefs.garden.clearStage(clears);
+    }
+  }
   const faceHer = faceBredWorld(bredG, up, tangentToward(bredG.position, up, her.position));
   let camGoal, lookAt;
   // gentle synchronized sway once they're together (like slow-dancing side to side)
@@ -8890,6 +9029,10 @@ journalZoomEl.addEventListener('click', (e) => { if (e.target === journalZoomEl)
 
 /* ---------- shooting stars ---------- */
 let shootT = 5;
+// Shared: spawnEphemeral clones the material and disposes only that clone, so
+// a fresh geometry + material per star leaked one of each every few seconds.
+const shootGeo = new THREE.SphereGeometry(1.4, 8, 8);
+const shootMat = mat(0xffffff, { emissive:0xcfe0ff, emissiveIntensity:2.5 });
 function maybeShoot(dt){
   if (curI === GARDEN_I) return;
   shootT -= dt;
@@ -8897,9 +9040,7 @@ function maybeShoot(dt){
   shootT = 6 + Math.random()*8;
   const start = randDir().multiplyScalar(380 + Math.random()*160);
   start.y = Math.abs(start.y) + 120;
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8),
-    mat(0xffffff, { emissive:0xcfe0ff, emissiveIntensity:2.5 }));
-  spawnEphemeral(m, start, randDir().multiplyScalar(220), 1.1, 0);
+  spawnEphemeral(new THREE.Mesh(shootGeo, shootMat), start, randDir().multiplyScalar(220), 1.1, 0);
 }
 
 /* ---------- main loop ---------- */
@@ -8919,6 +9060,7 @@ let simT = 0;
    touching any state those three own. Throttled, with a generous margin so
    nothing pops at the horizon. */
 const CULL_LAYER = 1;
+const FAR_CULL_ANGLE = Math.acos(-0.35);   // ~110 deg from the camera's side of the planet
 let farSideCulled = [];
 let cullTick = 0;
 const cullA = new THREE.Vector3(), cullB = new THREE.Vector3();
@@ -8930,7 +9072,14 @@ function updateFarSideCull(){
   farSideCulled.length = 0;
   cullA.subVectors(camera.position, b.center);
   if (cullA.lengthSq() < 1e-6) return;
+  const camDist = cullA.length();
   cullA.normalize();
+  // Grass and flower fields stand under ~1.5 units tall, so past the true
+  // horizon plus that height the planet itself hides them. From the normal
+  // follow camera that is ~40 deg, far tighter than the 110 deg margin tall
+  // props need. A distant cutscene camera widens it automatically.
+  const fieldLimit = Math.min(FAR_CULL_ANGLE,
+    Math.acos(Math.min(1, b.r / camDist)) + Math.acos(b.r / (b.r + 1.5)) + 0.09);
   // Orbiting things (pigeons, clouds, loose pages) hang off a pivot Group that
   // sits at the PLANET CENTRE, so the pivot's own world position is the centre
   // and the first version of this skipped every one of them - which is why
@@ -8938,7 +9087,14 @@ function updateFarSideCull(){
   // the centre and test the real objects instead.
   const consider = (c) => {
     if (!c.visible) return;
-    c.getWorldPosition(cullB);
+    // Chunked instanced fields sit at the planet centre; their real location
+    // is the centre of their instance bounds.
+    let spread = 0;                               // how far past its centre a chunk reaches
+    if (c.userData.chunked && c.boundingSphere){
+      cullB.copy(c.boundingSphere.center).applyMatrix4(c.matrixWorld);
+      const dist = cullB.distanceTo(b.center);
+      spread = Math.asin(Math.min(1, c.boundingSphere.radius / Math.max(dist, 1e-3)));
+    } else c.getWorldPosition(cullB);
     cullB.sub(b.center);
     if (cullB.lengthSq() < 0.25){                 // a pivot, not a placed object
       if (c.children) for (const g of c.children) consider(g);
@@ -8946,7 +9102,14 @@ function updateFarSideCull(){
     }
     // -0.35 keeps a wide band past the horizon on screen, so the cull line is
     // always well behind what the camera can actually see.
-    if (cullB.normalize().dot(cullA) < -0.35){ c.layers.set(CULL_LAYER); farSideCulled.push(c); }
+    // three.js tests layers per object and ALWAYS recurses into children, so
+    // a Group on the cull layer still draws every mesh inside it. Nearly every
+    // placed prop and pigeon is a Group, so the layer has to go on the meshes
+    // themselves. Not cached: models stream into placeholder Groups after
+    // load, and this only runs every 8th frame.
+    const limit = c.userData.chunked ? fieldLimit : FAR_CULL_ANGLE;
+    if (Math.acos(Math.max(-1, Math.min(1, cullB.normalize().dot(cullA)))) - spread > limit)
+      c.traverse((o) => { o.layers.set(CULL_LAYER); farSideCulled.push(o); });
   };
   const kids = b.group.children;
   for (let i = 1; i < kids.length; i++) consider(kids[i]);
@@ -9156,6 +9319,28 @@ window.__world = {
       };
       requestAnimationFrame(tick);
     });
+  },
+  // The heaviest drawable objects in the scene by triangle count (instancing
+  // counted), so a triangle budget failure names its cause instead of a total.
+  triBreakdown(top = 15, byGeo = false){
+    const rows = [];
+    scene.traverse((o) => {
+      if (!(o.isMesh || o.isInstancedMesh) || !o.geometry) return;
+      let v = true; for (let p = o; p; p = p.parent) if (!p.visible){ v = false; break; }
+      if (!v || !o.layers.test(camera.layers)) return;
+      const geo = o.geometry;
+      const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+      const inst = o.isInstancedMesh ? o.count : 1;
+      const path = []; for (let p = o; p && path.length < 4; p = p.parent) path.push(p.name || p.type);
+      rows.push({ tris: Math.round(tris*inst), perInstance: Math.round(tris), inst, geo: geo.type, path: path.join(' < ') });
+    });
+    if (byGeo){                                   // fold chunks of one field together
+      const m = new Map();
+      for (const r of rows){ const k = r.geo + ':' + r.perInstance; const e = m.get(k) || { geo:k, tris:0, inst:0 }; e.tris += r.tris; e.inst += r.inst; m.set(k, e); }
+      rows.length = 0; rows.push(...m.values());
+    }
+    rows.sort((a, b) => b.tris - a.tris);
+    return { total: rows.reduce((s, r) => s + r.tris, 0), top: rows.slice(0, top) };
   },
   pos(){ return her.position.toArray().map(v => +v.toFixed(2)); },
   lookAt(x, y, z){                  // point the raw camera at a world position (debug only)
