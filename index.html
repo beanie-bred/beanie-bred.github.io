@@ -2746,12 +2746,31 @@ function buildBooks(g, R){
       chippyModel.rotateZ(Math.sin(t*1.1)*0.045);
     }
   });
-  // a few floating loose pages
-  for (let i = 0; i < 9; i++){
-    const page = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.65),
-      mat(0xfaf4e6, { side:THREE.DoubleSide, roughness:0.9 }));
-    animators.push((t) => { page.rotation.x = Math.sin(t*1.4 + i)*0.6; page.rotation.z = Math.sin(t + i)*0.4; });
-    orbiter(g, page, R + 2 + i*0.5, 0.12 + i*0.04, Math.random()*2.5, Math.random()*2.5, 0.4, 1.3);
+  // Loose pages drifting overhead. Purely atmospheric: they live from R+2
+  // upward (well over her head), carry no collider, and are never raycast or
+  // collected, so doubling the count cannot get in the way of the maze, the
+  // gift books, or Chippy. Every page gets its own flutter frequencies and a
+  // slightly different size, because 18 sheets sharing one sine wave read as
+  // one rigid flock rather than loose paper.
+  for (let i = 0; i < 18; i++){
+    const sz = 0.34 + Math.random()*0.3;
+    const page = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz*1.3),
+      mat(0xfaf4e6, { side:THREE.DoubleSide, roughness:0.95,
+        transparent:true, opacity:0.78 + Math.random()*0.22 }));
+    // Two speeds per axis: a slow sway for the arc through the air and a
+    // faster, shallower wobble on top, which is what sells "thin and flimsy"
+    // instead of "tumbling card".
+    const ph = Math.random()*7, f1 = 1.1 + Math.random()*1.4, f2 = 2.7 + Math.random()*2.2;
+    const curl = 0.5 + Math.random()*0.55;
+    animators.push((t) => {
+      page.rotation.x = Math.sin(t*f1 + ph)*curl + Math.sin(t*f2 + ph)*0.22;
+      page.rotation.z = Math.sin(t*(f1*0.7) + ph*1.7)*0.5 + Math.cos(t*f2 + ph)*0.18;
+      page.rotation.y = Math.sin(t*(f1*0.45) + ph)*0.8;
+      // a hint of edge-on thinness as it turns, so sheets briefly vanish
+      page.scale.x = 0.82 + 0.18*Math.cos(t*f2*0.5 + ph);
+    });
+    orbiter(g, page, R + 2 + Math.random()*5.5, 0.07 + Math.random()*0.13,
+      Math.random()*Math.PI*2, Math.random()*Math.PI*2, 0.55 + Math.random()*0.5, 0.9 + Math.random()*1.1);
   }
   // ---- 5 special "gift" books for Chippy (glowing + floating; press A to collect) ----
   const GIFT_COLORS = [0xf2a0b4, 0xa8c8f0, 0xb8e0c0, 0xf2d8a0, 0xd8b8e8];
