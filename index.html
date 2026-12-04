@@ -2793,9 +2793,11 @@ function buildBooks(g, R){
   }
   // ---- 5 special "gift" books for Chippy (glowing + floating; press A to collect) ----
   const GIFT_COLORS = [0xf2a0b4, 0xa8c8f0, 0xb8e0c0, 0xf2d8a0, 0xd8b8e8];
+  // Read off the cover art in books/ - these are her actual books, so the
+  // titles in dialogue must match the covers on the models exactly.
   const GIFT_TITLES = [
-    'Knits for Cold Cities', 'Pigeons: A Love Story', 'The Deep Blue: a Whale Tale',
-    'A Field Guide to Cucumbers', 'Percy the Brave',
+    'The Giver', 'The Odyssey', 'The Picture of Dorian Gray',
+    'Thinking, Fast and Slow', 'The Life-Changing Magic of Tidying Up',
   ];
   // Rachel's actual books. These covers live in books/ (restored from commit
   // 5033f8a, which had never reached the branch the game is built from, which
@@ -8963,6 +8965,44 @@ window.__world = {
   // is still listed here while nobody is touching the keyboard is the "she
   // walks off on her own" bug - see clearHeldKeys().
   heldKeys(){ return Object.keys(keys).filter((k) => keys[k]); },
+  /* Visual QA needs the camera to land on the SUBJECT every time. framePoint()
+     derives its offset from a fixed world axis, so which side it ends up on
+     depends on where the subject happens to sit - which is why QA screenshots
+     kept framing a pigeon instead of the thing under test. This puts the
+     camera at a chosen azimuth around the subject's own surface normal. */
+  frameSubject(x, y, z, azimuthDeg = 0, dist = 4, height = 1.2){
+    const p = new THREE.Vector3(x, y, z);
+    const up = V().subVectors(p, bodies[curI].center).normalize();
+    const a = arbitraryPerp(up), b2 = V().crossVectors(up, a).normalize();
+    const rad = azimuthDeg * Math.PI/180;
+    const dir = V().copy(a).multiplyScalar(Math.cos(rad)).addScaledVector(b2, Math.sin(rad));
+    camera.position.copy(p).addScaledVector(dir, dist).addScaledVector(up, height);
+    camera.up.copy(up);
+    camera.lookAt(p);
+    debugFreeze = true;
+    renderScene();
+    return { azimuthDeg, dist };
+  },
+  /* Put her on the ground beside a named NPC and face her at it, so an
+     automated reviewer can open a real conversation instead of having to walk
+     the maze. Returns the distance left to close. */
+  standNear(name = 'chippy', gap = 2.6){
+    const targets = {
+      chippy: () => worldRefs.books && worldRefs.books.chippy.getWorldPosition(new THREE.Vector3()),
+    };
+    const get = targets[name];
+    const npc = get && get();
+    if (!npc) return 'no such npc: ' + name;
+    const b = bodies[curI];
+    const n = V().subVectors(npc, b.center).normalize();
+    const side = arbitraryPerp(n);
+    const standN = V().copy(n).addScaledVector(side, gap / b.r).normalize();
+    const p = V().copy(b.center).addScaledVector(standN, b.r);
+    orientation.copy(quatFromBasis(standN, tangentToward(p, standN, npc)));
+    updatePose();
+    followCam(1, her.position, herUp(tmpV), herFwd(tmpV2), camDist, true);
+    return +her.position.distanceTo(npc).toFixed(2);
+  },
   lodState(){ return { curI, lodExtraWorld, bodies: bodies.filter(b=>b.isWorld).map((b,i)=>({
     i, name:b.name, shown:b._lodShown, hidden:(b._lodHidden||[]).length,
     visibleChildren:b.group.children.filter(c=>c.visible).length, children:b.group.children.length })) }; },
