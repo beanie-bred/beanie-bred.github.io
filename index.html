@@ -27,9 +27,6 @@
   #introLogo{width:clamp(280px,42vw,520px);max-width:88vw;height:auto;
     filter:drop-shadow(0 6px 30px rgba(0,0,0,.35)) drop-shadow(0 0 60px rgba(150,180,255,.25));
     animation:logoFloat 4.2s ease-in-out infinite}
-  #gameSubtitle{margin-top:-4px;font-family:'Comfortaa','Arial Rounded MT Bold',sans-serif;
-    font-size:clamp(21px,3.2vw,32px);font-weight:700;letter-spacing:.06em;color:#fff1f6;
-    text-shadow:0 3px 14px rgba(92,52,105,.62),0 0 24px rgba(255,172,210,.45)}
   @keyframes logoFloat{50%{transform:translateY(-10px)}}
   #pressSpace{margin-top:2.4vh;font-size:clamp(22px,4.2vw,34px);font-weight:700;color:#fff6e6;
     letter-spacing:1.5px;animation:pulseTxt 1.6s ease-in-out infinite}
@@ -361,6 +358,9 @@
     box-shadow:0 12px 38px rgba(0,0,0,.34)}
   #dialogName{font-weight:700;color:#8fd8d0;font-size:15px;margin-bottom:5px}
   #dialogText{font-size:clamp(15px,1.8vw,17px);line-height:1.55;min-height:26px;color:#f4f1ff}
+  .dialogChoiceKey{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;
+    margin-right:8px;border-radius:5px;background:rgba(255,255,255,.16);font-size:11px;font-weight:700;
+    vertical-align:middle;opacity:.85}
   #dialogNext{text-align:right;font-size:12px;color:#c9c3ea;margin-top:8px;
     animation:pulseTxt 1.4s ease-in-out infinite}
   /* Anchored to the dialogue box's own right edge (same 50%-centered,
@@ -482,15 +482,42 @@
   .fheart{position:absolute;bottom:-50px;font-size:22px;opacity:.85;pointer-events:none;
     animation:rise linear forwards}
   @keyframes rise{to{transform:translateY(-115vh) rotate(300deg);opacity:0}}
-  #fallback{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
-    text-align:center;padding:30px;background:#20304f;font-size:16px;line-height:1.7}
+  #fallback{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;padding:30px;background:#20304f;font-size:16px;line-height:1.7}
+  #fallback b{font-size:20px;display:block;margin-bottom:14px}
+  #fallback ol{text-align:left;max-width:540px;margin:14px auto 0;padding-left:22px;opacity:.9}
+  #fallback li{margin:7px 0}
+  #fallback .tiny{margin-top:18px;font-size:13px;opacity:.55}
 </style>
+<script>
+/* Shown instead of a blank screen whenever the game cannot start: a failed
+   module or asset load, a thrown error during setup, or no WebGL at all. Must
+   be a classic (non-module) script in <head> so it is already listening before
+   the module below is fetched and evaluated. */
+window.__fatal = function(title, steps){
+  if (document.getElementById('fallback')) return;
+  var d = document.createElement('div'); d.id = 'fallback';
+  d.innerHTML = '<b>' + title + '</b>' +
+    (steps ? '<ol><li>' + steps.join('</li><li>') + '</li></ol>' : '') +
+    '<div class="tiny">Beanie &amp; Bred World</div>';
+  (document.body || document.documentElement).appendChild(d);
+};
+window.addEventListener('error', function(e){
+  // Capture phase catches failed script/module fetches too, which otherwise
+  // leave the page silently empty with nothing on screen to act on.
+  if (window.__started) return;
+  window.__fatal('This little universe did not load 🥺', [
+    'Refresh the page (Cmd-Shift-R, or Ctrl-Shift-R on Windows). Most of the time that is it.',
+    'On office, school or hotel Wi-Fi, try a phone hotspot instead.',
+    'Still stuck? Send Bred this line: ' + (e && e.message ? e.message : 'load error')
+  ]);
+}, true);
+</script>
 </head>
 <body>
 
 <div id="intro">
   <img id="introLogo" src="./logo.png" alt="Beanie &amp; Bred World 🐰🍞🌎🩷"/>
-  <div id="gameSubtitle">World 🐰🍞🌎🩷</div>
   <div id="pressSpace">press SPACE to start</div>
 </div>
 
@@ -572,8 +599,8 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
 } }
 </script>
 
@@ -589,7 +616,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 // the procedural geometry factories below. Models are Draco-compressed .glb
 // exports from game-assets/ - see Documentation/ART_BIBLE.md for the pipeline.
 const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/');
+dracoLoader.setDecoderPath('./vendor/three/addons/libs/draco/gltf/');
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
 function loadModel(url){
@@ -625,16 +652,36 @@ document.getElementById('cardTitle').textContent = `Happy Birthday, ${CONFIG.her
 document.getElementById('cardSig').textContent = `${CONFIG.yourName}`;
 
 /* ---------- renderer / scene ---------- */
-let renderer;
-try{ renderer = new THREE.WebGLRenderer({ antialias:true }); }
-catch(err){
-  const d = document.createElement('div'); d.id = 'fallback';
-  d.innerHTML = 'This little universe needs WebGL 🥺<br/>Please open it in Chrome or Safari on a computer.';
-  document.body.appendChild(d);
-  throw err;
+let renderer, rendererErr;
+// Antialiasing and a discrete GPU are nice-to-haves. A machine with graphics
+// acceleration switched off, an old integrated chip, or too many live WebGL
+// tabs refuses the first option set and often grants the second, so never let
+// the fancy request be the only one tried.
+for (const opts of [{ antialias:true },
+                    { antialias:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:false }]){
+  try { renderer = new THREE.WebGLRenderer(opts); break; }
+  catch(err){ rendererErr = err; }
 }
+if (!renderer){
+  window.__fatal('This little universe needs WebGL 🥺', [
+    'Chrome: Settings → System → switch on "Use graphics acceleration when available", then quit and reopen Chrome.',
+    'Safari and Edge work too, with no setup.',
+    'If it is a locked-down work laptop, open the link on a personal computer or phone.'
+  ]);
+  throw rendererErr;
+}
+window.__started = true;
+// A GPU reset (laptop waking from sleep, driver hiccup, too many tabs) kills the
+// canvas silently; say so instead of leaving a frozen picture on screen.
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  window.__fatal('The graphics card took a nap 😴', ['Refresh the page to wake it back up.']);
+});
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// 2x on a retina panel is 4x the pixels, all of it through the bloom chain.
+// 1.5 is the usual sweet spot: ~44% fewer pixels, no visible softening at this
+// chunky art style.
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.14;
 document.body.appendChild(renderer.domElement);
@@ -681,6 +728,13 @@ scene.background = SPACE_BG_TEXTURE;
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 3000);
 camera.position.set(0, 8, 26);
 addEventListener('resize', () => {
+  // A collapsed window (minimised, hidden tab/pane, a 0-height container
+  // mid-layout) fires resize with innerWidth/innerHeight at 0. Passing that
+  // through sets a zero-size render target - which is what produces the
+  // "Framebuffer is incomplete: Attachment has zero size" flood - and makes
+  // camera.aspect 0/0 = NaN, corrupting the projection matrix so the view can
+  // come back black once the window is restored. Keep the last good size.
+  if (innerWidth < 1 || innerHeight < 1) return;
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -1080,10 +1134,16 @@ function playBgm(key, fadeSeconds=2.5){
     return;
   }
   const started = performance.now(), oldStart = old ? old.volume : 0;
+  // rAF hands the callback the timestamp of the START of the frame, which can
+  // predate the performance.now() captured a moment earlier on the same frame.
+  // That made (now-started) negative on the first tick, and assigning a
+  // negative volume throws IndexSizeError, which killed the fade mid-crossfade
+  // and left the outgoing track playing under the new one.
+  const vol = (v) => Math.min(1, Math.max(0, v));
   const fade = (now) => {
-    const p = Math.min(1, (now-started)/(fadeSeconds*1000));
-    next.volume = .52*p;
-    if (old) old.volume = oldStart*(1-p);
+    const p = vol((now-started)/(fadeSeconds*1000));
+    next.volume = vol(.52*p);
+    if (old) old.volume = vol(oldStart*(1-p));
     if (p < 1) bgmFadeFrame = requestAnimationFrame(fade);
     else {
       if (old){ old.pause(); old.currentTime = 0; }
@@ -2177,6 +2237,171 @@ function school(group, makeOne, count, radius, speed, spread, scale){
 }
 
 /* ═══════════════ WORLD BUILDERS ═══════════════ */
+/* ---------- Binny's Beverage Depot signage ----------
+   Drawn to match the real River North store: a deep-red panel, the "Binny's"
+   wordmark in chunky white with the Y drawn as a martini glass, three bubbles
+   rising off the glass's rim, and "BEVERAGE DEPOT" letterspaced underneath.
+   Canvas (rather than geometry) because the wordmark is the whole point of
+   the landmark - it has to be legible from the low, close Chicago camera. */
+// Deliberately darker than the real swatch: Chicago's hemisphere fill is very
+// bright, so a true #a81824 renders as coral once lit.
+const BINNYS_RED = '#7e0f19';
+function drawBinnysWordmark(c2, cx, baseY, scale, withTagline){
+  // "Binn" + martini-glass Y + "'s" - the glass replaces the letter so the
+  // bubbles read as coming out of the drink, exactly like the real sign.
+  const S = scale;
+  c2.fillStyle = '#ffffff';
+  c2.strokeStyle = '#ffffff';
+  c2.textBaseline = 'alphabetic';
+  c2.textAlign = 'left';
+  // Humanist sans, not a condensed/black face - the real wordmark is closer to
+  // Frutiger: round bowls, open counters, medium weight.
+  const CAP = 150*S;
+  const f = (px, wgt=600) => `${wgt} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  c2.font = f(CAP);
+  const wBinn = c2.measureText('Binn').width;
+  // The Y IS the martini glass: a wide shallow bowl whose right arm keeps
+  // going up past the rim (that ascending arm is what makes it read as a Y),
+  // over a thin stem and a flat foot.
+  const glassW = CAP*0.94, armUp = CAP*0.40;
+  c2.font = f(CAP*0.62);
+  const wApos = c2.measureText("'s").width;
+  const total = wBinn + glassW + wApos + CAP*0.02;
+  let x = cx - total/2;
+  c2.font = f(CAP);
+  c2.fillText('Binn', x, baseY);
+  x += wBinn;
+  const gx = x + glassW/2;
+  const rim = baseY - CAP*0.70;            // rim sits at cap height
+  const bowlDrop = CAP*0.42;               // how deep the V goes
+  c2.lineCap = 'butt'; c2.lineJoin = 'miter';
+  c2.lineWidth = CAP*0.09;
+  c2.beginPath();                          // left arm down to the point
+  c2.moveTo(gx - glassW*0.5, rim);
+  c2.lineTo(gx, rim + bowlDrop);
+  c2.lineTo(gx + glassW*0.5, rim - armUp); // right arm overshoots: the Y
+  c2.stroke();
+  c2.fillRect(gx - CAP*0.035, rim + bowlDrop - CAP*0.02, CAP*0.07, baseY - (rim + bowlDrop) + CAP*0.02);
+  c2.fillRect(gx - glassW*0.30, baseY - CAP*0.055, glassW*0.60, CAP*0.055);   // foot
+  // fizz: a loose diagonal cluster rising off the rim, varied sizes
+  for (const [bx, by, br] of [[0.02,-0.10,0.070],[0.26,-0.22,0.050],[-0.12,-0.26,0.040],
+                              [0.20,-0.40,0.058],[0.40,-0.36,0.032],[0.04,-0.50,0.030],
+                              [0.30,-0.58,0.026],[0.14,-0.68,0.020]]){
+    c2.beginPath();
+    c2.arc(gx + bx*glassW, rim + by*CAP, br*CAP, 0, 6.2832);
+    c2.fill();
+  }
+  x = gx + glassW*0.5 + CAP*0.02;
+  c2.font = f(CAP*0.62);
+  c2.fillText("'s", x, baseY);
+  if (withTagline){
+    // thin, wide-tracked caps, left-aligned under the B (as on the real sign)
+    c2.font = f(CAP*0.235, 400);
+    const label = 'BEVERAGE DEPOT', sp = CAP*0.075;
+    let lx = cx - total/2;
+    for (const ch of label){ c2.fillText(ch, lx, baseY + CAP*0.30); lx += c2.measureText(ch).width + sp; }
+  }
+}
+function binnysPanelTexture(){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f2f0ea'; x.fillRect(0,0,1024,512);           // white sign frame
+  x.fillStyle = BINNYS_RED; x.fillRect(22,22,980,468);
+  drawBinnysWordmark(x, 512, 330, 1.05, true);
+  return new THREE.CanvasTexture(c);
+}
+function binnysBottleTexture(){
+  // The pylon bottle. The canvas wraps the whole circumference, so the
+  // wordmark is drawn THREE times around it - one copy always faces you, from
+  // any angle she can walk to. Drawn rotated in-canvas (rather than rotating
+  // the texture) so the mark keeps its aspect ratio instead of smearing.
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#6d0c15'; x.fillRect(0, 0, 1024, 512);   // darker than the panel: it lights hotter
+  for (const cx of [1024/6, 1024/2, 1024*5/6]){
+    x.save();
+    x.translate(cx, 256);
+    x.rotate(Math.PI/2);           // wordmark reads down the bottle's length
+    drawBinnysWordmark(x, 0, 40, 0.6, false);
+    x.restore();
+  }
+  return new THREE.CanvasTexture(c);
+}
+function binnysArrowTexture(){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f4f2ec'; x.fillRect(0,0,512,128);
+  x.fillStyle = '#1c1c22';
+  x.beginPath(); x.moveTo(28,64); x.lineTo(86,30); x.lineTo(86,98); x.closePath(); x.fill();
+  x.font = '700 54px Oswald, "Arial Black", sans-serif';
+  x.textBaseline = 'middle';
+  x.fillText('BEVERAGE DEPOT', 104, 68);
+  return new THREE.CanvasTexture(c);
+}
+// Hangs the two real River North signs - the wall-mounted box sign and the
+// tilting-bottle pylon - on an EXISTING skyline block (`b`, a w x hh x w box
+// whose front face is +Z). No extra building; the block just becomes Binny's.
+function addBinnysSignage(b, w, hh){
+  // Low emissive on purpose: emissiveMap ADDS the map's own colours on top of
+  // the lit surface, and anything above ~0.3 turns the deep red into washed-
+  // out pink and eats the white lettering.
+  const glow = (tex) => new THREE.MeshStandardMaterial({ map:tex, roughness:0.75, metalness:0,
+    emissiveMap:tex, emissive:0xffffff, emissiveIntensity:0.22 });
+  // ---- box sign, cantilevered off the front wall ----
+  const pw = w*1.25, ph = pw*0.5;
+  const panelFront = glow(binnysPanelTexture()), panelBack = glow(binnysPanelTexture());
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.08),
+    [mat(0xf2f0ea), mat(0xf2f0ea), mat(0xf2f0ea), mat(0xf2f0ea), panelFront, panelBack]);
+  const panelY = Math.min(hh - ph*0.6, hh*0.66);
+  panel.position.set(0, panelY, w/2 + 0.3); b.add(panel);
+  for (const s of [-1, 1]){          // support rods back to the wall
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 6), mat(0x2a2a32));
+    rod.position.set(s*pw*0.38, panelY + ph*0.35, w/2 + 0.16);
+    rod.rotation.x = Math.PI/2 - 0.55; b.add(rod);
+  }
+  // ---- tilting-bottle pylon on the sidewalk beside it ----
+  const k = pw/3.0;                  // scale everything off the panel size
+  const pylon = new THREE.Group();
+  pylon.position.set(-(w/2 + 0.5*k), 0, w/2 + 0.3); b.add(pylon);
+  const poleH = hh*0.8 + 1.4*k;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06*k, 0.075*k, poleH, 8), mat(0x1e1e26));
+  pole.position.y = poleH/2; pylon.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42*k, 0.045*k, 0.045*k), mat(0x1e1e26));
+  arm.position.set(0.21*k, poleH - 0.32*k, 0); pylon.add(arm);
+  const bottle = new THREE.Group();
+  bottle.position.set(0.32*k, poleH - 0.72*k, 0);
+  bottle.rotation.z = -0.42;         // the signature tilt
+  bottle.scale.setScalar(k);
+  pylon.add(bottle);
+  const bodyTex = binnysBottleTexture();
+  const bodyM = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.25, 20, 1, true),
+    new THREE.MeshStandardMaterial({ map:bodyTex, roughness:0.55, metalness:0.05,
+      emissiveMap:bodyTex, emissive:0xffffff, emissiveIntensity:0.14, side:THREE.DoubleSide }));
+  bottle.add(bodyM);
+  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.26, 0.3, 20),
+    mat(0x8e121d, { emissive:0x4a080f, emissiveIntensity:0.3 }));
+  shoulder.position.y = 0.775; bottle.add(shoulder);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.34, 14),
+    mat(0x8e121d, { emissive:0x4a080f, emissiveIntensity:0.3 }));
+  neck.position.y = 1.09; bottle.add(neck);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.16, 14),
+    mat(0xd8c07a, { roughness:0.4, metalness:0.5 }));
+  cap.position.y = 1.32; bottle.add(cap);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.245, 0.08, 20), mat(0x7e0f19));
+  base.position.y = -0.66; bottle.add(base);
+  // small "◀ BEVERAGE DEPOT" blade under the bottle
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.0*k, 0.25*k, 0.04*k),
+    [mat(0xe8e6de), mat(0xe8e6de), mat(0xe8e6de), mat(0xe8e6de),
+     glow(binnysArrowTexture()), glow(binnysArrowTexture())]);
+  blade.position.set(0.42*k, poleH - 1.75*k, 0); pylon.add(blade);
+  // sign lights breathing, so the landmark stays alive at Chicago's night tone
+  animators.push((t) => {
+    const p = 0.22 + 0.05*Math.sin(t*1.6);
+    panelFront.emissiveIntensity = panelBack.emissiveIntensity = p;
+    bodyM.material.emissiveIntensity = p*0.62;
+  });
+}
+
 function buildChicago(g, R){
   const topN = V().set(0, 1, 0);
   const colliders = [];
@@ -2246,14 +2471,27 @@ function buildChicago(g, R){
   // initialized). Keeps the random skyline blocks from ever landing in her
   // fixed spot and reading as her body merging into a building.
   const beanieSpotN = V().set(0.48, 0.86, 0.18).normalize();
+  // One of the skyline blocks is the Binny's store (fixed index + fixed spot
+  // so the landmark is always in the same place, near enough to her spawn to
+  // be the first thing she can walk to).
+  const BINNYS_I = 0;
+  // Sits IN the skyline cluster (~28° off the tower) rather than out on its
+  // own edge of the planet, but still ~50° clear of her spawn spot.
+  const binnysN = V().set(-0.35, 0.88, 0.30).normalize();
   // gray blocky skyline
   for (let i = 0; i < 9; i++){
     let n;
     for (let tries = 0; tries < 20; tries++){
       n = dirNear(topN, 0.5 + Math.random()*0.4);
-      if (n.dot(beanieSpotN) < 0.8) break;   // ~37° clearance from her spot
+      // ~37° clearance from her spot, and clear of the Binny's block, whose
+      // signage hangs out further than a plain box's footprint.
+      if (n.dot(beanieSpotN) < 0.8 && n.dot(binnysN) < 0.72) break;
     }
-    const w = 0.7 + Math.random()*0.8, hh = 1.1 + Math.random()*1.8;
+    if (i === BINNYS_I) n = binnysN.clone();
+    // Binny's is a fixed, tall block - it's a landmark, so it can't roll a
+    // 1.1-high stub and end up dwarfed by its own pylon.
+    const w = i === BINNYS_I ? 1.3 : 0.7 + Math.random()*0.8;
+    const hh = i === BINNYS_I ? 3.4 : 1.1 + Math.random()*1.8;
     const b = new THREE.Group();
     const box = new THREE.Mesh(new THREE.BoxGeometry(w, hh, w),
       mat([0x8a8aa0, 0x9696ac, 0x7e7e94, 0xa2a2b8][i%4], { roughness:0.7 }));
@@ -2262,7 +2500,19 @@ function buildChicago(g, R){
       mat(0xc4ccdd, { emissive:0x8a94ac, emissiveIntensity:0.3 }));
     win.position.set(0, hh/2, w/2 + 0.011); b.add(win);
     b.rotation.y = Math.random()*Math.PI;
+    if (i === BINNYS_I) addBinnysSignage(b, w, hh);
     placeOn(g, b, n, R);
+    if (i === BINNYS_I){
+      // placeOn's orientToNormal overwrites rotation.y, so aim the signed
+      // face at her spawn spot AFTER placing: turn the block about its own
+      // up-axis until local +Z (the face carrying the signs) points that way.
+      const pos = V().copy(n).multiplyScalar(R);
+      const want = tangentToward(pos, n, V().copy(beanieSpotN).multiplyScalar(R));
+      const have = V().set(0, 0, 1).applyQuaternion(b.quaternion);
+      const sign = Math.sign(V().crossVectors(have, want).dot(n)) || 1;
+      b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(
+        n, sign*have.angleTo(want)));
+    }
     addCollider(colliders, n, w*0.6, R);
   }
   // gloomy little clouds - a real cumulus cluster (puffs scattered in a
@@ -2515,26 +2765,80 @@ function buildBooks(g, R){
       chippyModel.rotateZ(Math.sin(t*1.1)*0.045);
     }
   });
-  // a few floating loose pages
-  for (let i = 0; i < 9; i++){
-    const page = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.65),
-      mat(0xfaf4e6, { side:THREE.DoubleSide, roughness:0.9 }));
-    animators.push((t) => { page.rotation.x = Math.sin(t*1.4 + i)*0.6; page.rotation.z = Math.sin(t + i)*0.4; });
-    orbiter(g, page, R + 2 + i*0.5, 0.12 + i*0.04, Math.random()*2.5, Math.random()*2.5, 0.4, 1.3);
+  // Loose pages drifting overhead. Purely atmospheric: they live from R+2
+  // upward (well over her head), carry no collider, and are never raycast or
+  // collected, so doubling the count cannot get in the way of the maze, the
+  // gift books, or Chippy. Every page gets its own flutter frequencies and a
+  // slightly different size, because 18 sheets sharing one sine wave read as
+  // one rigid flock rather than loose paper.
+  for (let i = 0; i < 18; i++){
+    const sz = 0.34 + Math.random()*0.3;
+    const page = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz*1.3),
+      mat(0xfaf4e6, { side:THREE.DoubleSide, roughness:0.95,
+        transparent:true, opacity:0.78 + Math.random()*0.22 }));
+    // Two speeds per axis: a slow sway for the arc through the air and a
+    // faster, shallower wobble on top, which is what sells "thin and flimsy"
+    // instead of "tumbling card".
+    const ph = Math.random()*7, f1 = 1.1 + Math.random()*1.4, f2 = 2.7 + Math.random()*2.2;
+    const curl = 0.5 + Math.random()*0.55;
+    animators.push((t) => {
+      page.rotation.x = Math.sin(t*f1 + ph)*curl + Math.sin(t*f2 + ph)*0.22;
+      page.rotation.z = Math.sin(t*(f1*0.7) + ph*1.7)*0.5 + Math.cos(t*f2 + ph)*0.18;
+      page.rotation.y = Math.sin(t*(f1*0.45) + ph)*0.8;
+      // a hint of edge-on thinness as it turns, so sheets briefly vanish
+      page.scale.x = 0.82 + 0.18*Math.cos(t*f2*0.5 + ph);
+    });
+    orbiter(g, page, R + 2 + Math.random()*5.5, 0.07 + Math.random()*0.13,
+      Math.random()*Math.PI*2, Math.random()*Math.PI*2, 0.55 + Math.random()*0.5, 0.9 + Math.random()*1.1);
   }
   // ---- 5 special "gift" books for Chippy (glowing + floating; press A to collect) ----
   const GIFT_COLORS = [0xf2a0b4, 0xa8c8f0, 0xb8e0c0, 0xf2d8a0, 0xd8b8e8];
+  // Read off the cover art in books/ - these are her actual books, so the
+  // titles in dialogue must match the covers on the models exactly.
   const GIFT_TITLES = [
-    'Knits for Cold Cities', 'Pigeons: A Love Story', 'The Deep Blue: a Whale Tale',
-    'A Field Guide to Cucumbers', 'Percy the Brave',
+    'The Giver', 'The Odyssey', 'The Picture of Dorian Gray',
+    'Thinking, Fast and Slow', 'The Life-Changing Magic of Tidying Up',
   ];
+  // Rachel's actual books. These covers live in books/ (restored from commit
+  // 5033f8a, which had never reached the branch the game is built from, which
+  // is why these were five invented titles on flat colour instead).
+  const GIFT_COVERS = ['books/giver.jpg', 'books/odyssey.jpg', 'books/dorian.jpg',
+                       'books/thinking.png', 'books/tidy.jpg'];
+  const coverLoader = new THREE.TextureLoader();
   const giftBooks = [];
   for (let i = 0; i < 5; i++){
     const holder = new THREE.Group();
+    // The book's wide faces - the ones carrying the cover art - are its top and
+    // bottom, so spinning it about the up-axis while it lay flat only ever
+    // showed the thin page edges. Stand it upright inside a spinner: the
+    // spinner turns about the surface normal, the book is tipped a quarter
+    // turn so a cover faces outward and sweeps past the camera as it rotates.
+    const spinner = new THREE.Group();
     const bk = makeBook(2.4);   // big, obvious
-    bk.children[0].material = mat(GIFT_COLORS[i], { roughness:0.5, emissive:GIFT_COLORS[i], emissiveIntensity:0.75 });
-    bk.position.y = 1.4;        // lift the book up off the ground so it stands out
-    holder.add(bk);
+    bk.rotation.x = -Math.PI/2;
+    spinner.add(bk);
+    // The cover art goes on the two big faces of the book (BoxGeometry order is
+    // +x,-x,+y,-y,+z,-z and the book is wide and flat, so +y/-y are the covers);
+    // the edges stay the book's own colour so the page block still reads.
+    const coverTex = coverLoader.load(GIFT_COVERS[i % GIFT_COVERS.length]);
+    coverTex.colorSpace = THREE.SRGBColorSpace;
+    // A box's two opposite faces have mirrored UVs, so putting the SAME
+    // texture on both printed the title backwards on one side - and since the
+    // book now stands up and rotates, that backwards side sweeps past the
+    // camera every turn. The back face gets its own copy flipped on U.
+    const backTex = coverTex.clone();
+    backTex.colorSpace = THREE.SRGBColorSpace;
+    backTex.wrapS = THREE.RepeatWrapping;
+    backTex.repeat.x = -1;
+    backTex.offset.x = 1;
+    backTex.needsUpdate = true;
+    const edgeMat = () => mat(GIFT_COLORS[i], { roughness:0.5, emissive:GIFT_COLORS[i], emissiveIntensity:0 });
+    const faceMat = (tex) => mat(0xffffff, { map:tex, roughness:0.55, emissive:0xffffff,
+      emissiveMap:tex, emissiveIntensity:0 });
+    bk.children[0].material = [edgeMat(), edgeMat(),
+      faceMat(coverTex), faceMat(backTex), edgeMat(), edgeMat()];
+    spinner.position.y = 1.4;   // lift the book up off the ground so it stands out
+    holder.add(spinner);
     // glowing halo around the book
     const halo = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12),
       new THREE.MeshBasicMaterial({ color:GIFT_COLORS[i], transparent:true, opacity:0.2, depthWrite:false }));
@@ -2563,23 +2867,29 @@ function buildBooks(g, R){
     while (n.angleTo(landN) < LAND_CLEAR/R);
     placeOn(g, holder, n, R, 0.1);
     const ph = i*1.3;
-    const bkMat = bk.children[0].material;
+    const bkMats = [].concat(bk.children[0].material);
     animators.push((t) => {
       if (!holder.visible) return;
-      bk.rotation.y = t*0.9 + ph;
-      bk.position.y = 1.4 + 0.2*Math.sin(t*1.6 + ph);
+      spinner.rotation.y = t*0.9 + ph;
+      spinner.position.y = 1.4 + 0.2*Math.sin(t*1.6 + ph);
       // Don't glow/beacon until Chippy has actually asked for these - she
       // shouldn't be able to spot the "glowy ones" before she even knows
       // to look for them.
       const missionActive = booksQuest.phase >= 1;
       beacon.visible = halo.visible = beam.visible = missionActive;
-      bkMat.emissiveIntensity = missionActive ? 0.75 : 0;
+      for (const m of bkMats) m.emissiveIntensity = missionActive ? 0.55 : 0;
       if (missionActive){
         beacon.rotation.y = t*1.6; beacon.position.y = 3.4 + 0.25*Math.sin(t*2 + ph);
         halo.material.opacity = 0.16 + 0.09*Math.sin(t*2 + ph);
       }
     });
-    giftBooks.push({ holder, dir: n.clone(), taken:false, color: GIFT_COLORS[i], title: GIFT_TITLES[i], idx:i });
+    // Start dark. The animator below is what normally keeps these off until
+    // Chippy asks, but it early-returns while the holder is hidden - and the
+    // world LOD hides this whole world before that animator ever runs a frame,
+    // so without an explicit default the beacons were already lit the first
+    // time she set foot on Main Stacks. (qa/sim.js catches exactly this.)
+    beacon.visible = halo.visible = beam.visible = false;
+    giftBooks.push({ holder, beacon, halo, beam, dir: n.clone(), taken:false, color: GIFT_COLORS[i], title: GIFT_TITLES[i], idx:i });
   }
   return { chippy, chippyN, giftBooks, colliders,
     get chippyModel(){ return chippyModel; },
@@ -3827,6 +4137,49 @@ function addBody(b){
 // main worlds - jumped directly world-to-world, no mini-moons in between
 const worldRefs = {};
 WORLD_DEFS.forEach((def, wi) => addBody({ ...def, isWorld:true, worldIndex:wi }));
+/* ---------- distance LOD ----------
+   All five worlds are built up front and every one stays in the scene, so they
+   can be seen from each other as planets in the sky. That also meant ~13,700
+   meshes were submitted every frame, and standing on Main Stacks cost 2,725
+   draw calls - which is what made the game stutter. Worse, the dialogue
+   typewriter advances on clamped frame time, so a bad frame rate also made the
+   text crawl: one root cause, two complaints.
+
+   A world you are not standing on keeps its planet sphere (children[0]) and
+   drops its surface detail. That is the same distance-LOD trade Genshin makes
+   for its scenery, scaled to a game whose "distance" is another planet.
+
+   It only ever re-shows what IT hid, so a collected book or a dismissed NPC
+   stays hidden - the same contract restoreObstacles() uses. */
+// Declared up here, not beside enterConversationStage() further down: the LOD
+// below reads it during module initialisation, and a `let` further down the
+// file is still in its temporal dead zone at that point, which took the whole
+// module out with a ReferenceError.
+let conversationStage = null;
+let lodExtraWorld = null;          // destination stays detailed mid-leap
+let lodPending = false;
+function applyWorldLOD(){
+  // enterConversationStage() hides this world's objects and keeps its OWN
+  // restore list. If the LOD also hid/restored them in that window the two
+  // lists would disagree and objects could be stranded invisible - a planet
+  // with nothing on it. Defer instead; exitConversationStage() re-runs this.
+  if (conversationStage){ lodPending = true; return; }
+  lodPending = false;
+  bodies.forEach((b, i) => {
+    if (!b.isWorld) return;
+    const show = (i === curI) || (i === lodExtraWorld);
+    if (b._lodShown === show) return;
+    b._lodShown = show;
+    if (show){
+      for (const c of b._lodHidden || []) c.visible = true;
+      b._lodHidden = null;
+    } else {
+      const hidden = [];
+      b.group.children.forEach((c, ci) => { if (ci > 0 && c.visible){ c.visible = false; hidden.push(c); } });
+      b._lodHidden = hidden;
+    }
+  });
+}
 const chain = [0, 1, 2, 3];
 chain.forEach((bi, ci) => { bodies[bi].chainNext = ci < chain.length-1 ? chain[ci+1] : null; });
 // Mission-gating: you cannot aim/lock the next world until the current world's
@@ -3884,21 +4237,21 @@ animators.push((t, dt) => {
 const booksQuest = { phase:0, got:0, need:5 };   // 0=find Chippy, 1=collecting, 2=done
 function chippyPos(out){ return worldRefs.books.chippy.getWorldPosition(out || new THREE.Vector3()); }
 const CHIPPY_ASK_LINES = [
-  `Oh! Hello Rachel. *yaaawn* …I was just about to make some tea. 🍵`,
-  { speaker:'Rachel 🐰', text:`Chippy! I didn't expect to find you way out here, buried in books.`, alt:`Of course I'd find you in the coziest pile of books imaginable, Chippy.` },
-  `Say, do a little something for me, and I'll tell you exactly where to go next. Deal?`,
-  { speaker:'Rachel 🐰', text:`Deal. What do you need, Chippy?`, alt:`I'm listening. What's the job?` },
-  `Bring me 5 of your favourite books from around here. The glowy ones! ✨`,
-  `Press A to pick each one up, then come back to me. Off you pop!`,
+  `Oh! Hello Rachel. *yaaawn* I was just about to make tea. 🍵`,
+  { speaker:'Rachel 🐰', text:`Chippy! I should have guessed you'd be out here, under a pile of books.`, alt:`Found you. Buried in books, obviously.` },
+  `Do something for me first, and I'll tell you where to go next. Deal?`,
+  { speaker:'Rachel 🐰', text:`Deal. What do you need?`, alt:`I'm listening. What's the job?` },
+  `Five of your favourites from around here. The glowy ones. ✨`,
+  `Press A to pick one up. Bring them back to me.`,
 ];
 const CHIPPY_NEED_MORE = [
-  `Mmm, a lovely start… but that's not 5 yet. Keep looking! 📚`,
+  `Good start. That's not five yet, though. Keep looking. 📚`,
 ];
 const CHIPPY_DONE_LINES = [
-  `Ooh! Now THESE are good picks. *happy squeak* 🥔`,
-  `Perfect reading for a slow afternoon. Thank you, Rachel!`,
-  { speaker:'Rachel 🐰', text:`Happy to help. Now, you promised: where do I go?`, alt:`A deal's a deal, Chippy. Where am I headed next?` },
-  `Just like I said! Aim past the tallest stack and leap. There's a polar bear waiting on the next planet, go find him! 🤍`,
+  `Ooh. These are good ones. *happy squeak* 🥔`,
+  `Perfect for a slow afternoon. Thank you, Rachel.`,
+  { speaker:'Rachel 🐰', text:`Happy to help. Now, you promised. Where do I go?`, alt:`A deal's a deal. Where am I headed?` },
+  `Aim past the tallest stack and leap. There's a polar bear on the next planet. Go find him. 🤍`,
 ];
 bodies[1].guideNear = 3.6;
 function nearestUncollected(){
@@ -4895,7 +5248,37 @@ her.userData = {
   sit(v){ this.sitting = v; },
 };
 scene.add(her);
+/* ---------- contact shadow ----------
+   The scene has no shadow maps at all (five worlds, a curved surface and a
+   mobile budget make them a bad trade), so she read as hovering a few
+   centimetres above every planet. A soft radial blob parented at her feet
+   grounds her for almost nothing: one transparent circle, no extra pass.
+   depthWrite stays off and it sits just above the surface so it never
+   z-fights with the ground it is drawn on. */
+const contactShadow = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g2 = c.getContext('2d');
+  const grad = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(0,0,0,0.42)');
+  grad.addColorStop(0.55, 'rgba(0,0,0,0.20)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g2.fillStyle = grad; g2.fillRect(0, 0, 128, 128);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
+    new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(c), transparent:true,
+      depthWrite:false, opacity:0.85 }));
+  mesh.rotation.x = -Math.PI/2;
+  mesh.position.y = 0.035;
+  // No renderOrder override: three.js already draws transparent meshes after
+  // opaque ones, and forcing this to -1 drew the blob BEFORE the planet, which
+  // then painted straight over it - an invisible shadow.
+  her.add(mesh);
+  return mesh;
+})();
 let herMixer = null, herWalkAction = null, herRunAction = null, herIdleAction = null, herTalkAction = null, herUsingFallback = false;
+// She lay face-down noticeably too long after every landing. The whole
+// fall/impact/get-up performance now plays 1.5x faster and the hold after it
+// is trimmed, taking roughly a second out of the wait without cutting the beat.
+const GETUP_SPEED = 1.5;
 let herJumpLaunchAction = null, herJumpSoarAction = null, herJumpLandAction = null, herLandFallGetUpAction = null;
 let herWinterGroup = null;
 loadModelFull('./game-assets/beanie/beanie.glb').then((gltf) => {
@@ -4917,6 +5300,7 @@ loadModelFull('./game-assets/beanie/beanie.glb').then((gltf) => {
   if (landFallGetUpClip){
     herLandFallGetUpAction = herMixer.clipAction(landFallGetUpClip);
     herLandFallGetUpAction.setLoop(THREE.LoopOnce);
+    herLandFallGetUpAction.timeScale = GETUP_SPEED;
     herLandFallGetUpAction.clampWhenFinished = true;
     herLandFallGetUpAction.play();
     herLandFallGetUpAction.setEffectiveWeight(0);
@@ -5017,6 +5401,7 @@ loadModelFull('./game-assets/beanie/beanie_summer.glb').then((gltf) => {
   if (landFallGetUpClip){
     herSummerLandFallGetUpAction = herSummerMixer.clipAction(landFallGetUpClip);
     herSummerLandFallGetUpAction.setLoop(THREE.LoopOnce);
+    herSummerLandFallGetUpAction.timeScale = GETUP_SPEED;
     herSummerLandFallGetUpAction.clampWhenFinished = true;
     herSummerLandFallGetUpAction.play();
     herSummerLandFallGetUpAction.setEffectiveWeight(0);
@@ -5049,10 +5434,21 @@ function animBeanieSkinned(dt){
     && u.moving && !u.sitting;
   const talking = (state === 'talk') && isBeanieSpeaking() && !showSummer && !!herTalkAction;
   const run = moving && u.running;
-  if (moving) u.walkP += dt*(run ? 31.5 : 21);   // footstep cadence follows walk/run
   const walkTarget = moving ? 1 : 0;
   const talkTarget = talking ? 1 : 0;
   const walkAction = showSummer ? herSummerWalkAction : herWalkAction;
+  // walkP drives the vertical bob (abs(sin) = one bob per footfall, two per
+  // stride) and the footstep SFX. It used to advance at a flat 21 rad/s, which
+  // is 3.3 stride cycles - 6.7 footfalls - every second, while the actual walk
+  // CLIP cycles about 1.14 times a second. Those two mismatched frequencies on
+  // the same body are what read as vibrating instead of walking. Derive the
+  // rate from the clip that is actually playing so the bob, the footsteps and
+  // the legs all share one cadence.
+  if (moving){
+    const clipDur = walkAction ? walkAction.getClip().duration : 0.88;
+    const rate = (Math.PI*2 / Math.max(0.2, clipDur)) * (run ? 1.6 : 1);
+    u.walkP += dt*rate;
+  }
   const idleAction = showSummer ? herSummerIdleAction : herIdleAction;
   // Always the walk clip, just sped up while running (Shift) - the separate
   // Run clip's legs didn't actually cycle correctly, so holding Shift made
@@ -5109,7 +5505,10 @@ function updateJumpAnim(e){        // e: 0..1 flight progress - crossfade the le
 function landingClipDuration(){
   const showSummer = curI === GARDEN_I && herSummerGroup;
   const action = showSummer ? herSummerLandFallGetUpAction : herLandFallGetUpAction;
-  return action ? action.getClip().duration : 2.5;
+  // EFFECTIVE duration: the clip is played at GETUP_SPEED, and every caller
+  // (phase timing, the fade-out window) needs wall-clock seconds, not clip
+  // seconds, or the fades drift out of step with the animation.
+  return (action ? action.getClip().duration : 2.5) / GETUP_SPEED;
 }
 // Crossfade: whatever landing pose she arrived in -> the fall/impact/get-up
 // performance (played once) -> back to Idle, all driven by landing.t. Same
@@ -5160,6 +5559,11 @@ const X_AXIS = new THREE.Vector3(1,0,0), Y_AXIS = new THREE.Vector3(0,1,0),
       Z_AXIS = new THREE.Vector3(0,0,1);
 const orientation = new THREE.Quaternion();
 let curI = 0;
+// Worlds are all built by now; curI only exists from here, so this is the
+// earliest point the LOD can decide which world keeps its detail. (Calling it
+// up beside the builders threw a temporal-dead-zone ReferenceError on curI and
+// took the whole module down with it.)
+applyWorldLOD();
 let state = 'intro';       // intro | walk | fly | talk | doodlesreunion | percyfly | finale
 // True for the gap between arrive(0) (which must set state='walk' for camera/
 // HUD setup) and the messenger pigeon's letter dialogue actually starting -
@@ -5272,7 +5676,6 @@ function followCam(dt, pos, up, fwd, dist, snap=false, heightMul=1){
 // matches the messenger landing camera's side of the character line, so that
 // first handoff is a gentle slide rather than a POV flip.
 const CONVO_BEANIE_LEFT = -1;
-let conversationStage = null;
 function enterConversationStage(npcObj, extraVisible=[]){
   if (conversationStage || !npcObj || !npcObj.isObject3D) return;
   const b = bodies[curI], up = herUp(new THREE.Vector3());
@@ -5298,7 +5701,28 @@ function enterConversationStage(npcObj, extraVisible=[]){
   // This is presentation-only; its exact local transform is restored later.
   const flatNpcWorld = new THREE.Vector3().copy(her.position).addScaledVector(toward, 4.5);
   npcObj.position.copy(npcObj.parent.worldToLocal(flatNpcWorld.clone()));
+  // Anything that hangs BELOW the NPC's own origin gets buried by the staged
+  // floor and is sliced off on screen - Chippy's dialogue anchor owns the
+  // stack of books he sits on, so talking to him showed a stack cut in half by
+  // a flat plane. Measure how far the NPC actually reaches below the floor
+  // along the surface normal, and lift it clear by exactly that much.
+  npcObj.updateWorldMatrix(true, true);
+  const npcBox = new THREE.Box3().setFromObject(npcObj);
+  if (!npcBox.isEmpty()){
+    const floorH = her.position.dot(up) - 0.015;
+    let lowest = Infinity;
+    for (const cx of [npcBox.min.x, npcBox.max.x])
+      for (const cy of [npcBox.min.y, npcBox.max.y])
+        for (const cz of [npcBox.min.z, npcBox.max.z])
+          lowest = Math.min(lowest, tmpStageV.set(cx, cy, cz).dot(up));
+    if (lowest < floorH){
+      const lift = floorH - lowest;
+      flatNpcWorld.addScaledVector(up, lift);
+      npcObj.position.copy(npcObj.parent.worldToLocal(flatNpcWorld.clone()));
+    }
+  }
 }
+const tmpStageV = new THREE.Vector3();
 function exitConversationStage(){
   const s = conversationStage; if (!s) return;
   scene.remove(s.floor);
@@ -5310,6 +5734,7 @@ function exitConversationStage(){
     s.npcObj.quaternion.copy(s.npcQuaternion);
   }
   conversationStage = null;
+  if (lodPending) applyWorldLOD();   // a world switch happened mid-conversation
 }
 function dialogueVisualObject(obj, beanieFocus){
   if (beanieFocus) return ((curI === GARDEN_I && herSummerGroup) ? herSummerGroup : herWinterGroup) || her;
@@ -5381,7 +5806,17 @@ function updateTalkCam(dt){
   // tight even on tall subjects, and every small/short subject (Chippy,
   // pigeons) sat pinned to the floor, reading as an extreme, almost-inside-
   // the-model close-up rather than an upper-body shot.
-  const closeDistance = Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6));
+  // Beanie keeps her existing framing. Everyone else gets a genuine upper-body
+  // shot: at the old floor of 3.6 a small, seated subject like Chippy sat fully
+  // in frame, books and all, which both read as a wide shot and showed the
+  // stack he is perched on being sliced by the staged floor.
+  // Chippy ONLY. He is small and perched on a stack of books, so the standard
+  // distance framed him head to toe with the stack in shot; everyone else was
+  // already framed well and goes back to the original formula.
+  const isChippy = !!(worldRefs.books && dialog.npcObj === worldRefs.books.chippy);
+  const closeDistance = (!beanieFocus && isChippy)
+    ? Math.max(1.7, Math.min(4.5, subjectHeight*0.95 + 0.7))
+    : Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6));
   // Rescale camFill for this frame's actual shooting distance - see the
   // constants' comment above. Small subjects (pigeons) sit at the 1.9 floor,
   // furthest from camFill's tuned range, so they're what gets hit hardest
@@ -5405,7 +5840,6 @@ function updateTalkCam(dt){
 
   // Chippy is perched at a hand-tuned seated angle, so only rotate his loaded
   // model around the pile's own normal. Every other NPC can turn as a whole.
-  const isChippy = worldRefs.books && dialog.npcObj === worldRefs.books.chippy;
   if (isChippy && worldRefs.books.chippyModel){
     const cN = worldRefs.books.chippyN;
     const chippyModelObj = worldRefs.books.chippyModel;
@@ -5438,9 +5872,25 @@ function updateTalkCam(dt){
     dialog.npcObj.rotateZ(Math.sin(dialog.birdSwayT*2.15)*0.032);
   }
 
-  // A soft ease reads as a deliberate cut/dolly between speakers while the
-  // fixed side vector prevents the forbidden POV flip.
-  camPos.lerp(goal, 1 - Math.exp(-3.25*dt));
+  /* Shot/reverse-shot, the way Genshin cuts a conversation.
+
+     The camera dollies in ONCE, when the conversation opens. After that the
+     shot for each speaker is computed at the moment the speaker changes and
+     then HELD exactly where it is - no per-frame easing toward a goal that
+     drifts as the characters sway, which is what still read as a little
+     zoom-in on every single line. Changing speaker is a hard cut to the other
+     side's held shot. */
+  const focusChanged = dialog._lastFocus !== beanieFocus;
+  if (focusChanged || !dialog._shot) dialog._shot = { goal: goal.clone(), look: look.clone() };
+  dialog._lastFocus = beanieFocus;
+  const shot = dialog._shot;
+  if (!dialog._introDone){
+    camPos.lerp(shot.goal, 1 - Math.exp(-3.25*dt));
+    if (camPos.distanceTo(shot.goal) < 0.06) dialog._introDone = true;
+  } else {
+    camPos.copy(shot.goal);          // held; a speaker change already recomputed it
+  }
+  look.copy(shot.look);
   camUp.lerp(up, 1 - Math.exp(-2.8*dt)).normalize();
   camera.position.copy(camPos);
   camera.up.copy(camUp);
@@ -5494,6 +5944,15 @@ addEventListener('wheel', (e) => {
 
 /* ---------- aiming + jumping ---------- */
 let target = null;
+/* These data-attributes exist for the automated tests to read. They were being
+   rewritten every frame - seven attribute mutations on <body>, each one
+   invalidating style for the whole document - and only while a next world
+   exists, which is exactly while the "aim your view at it" prompt is up. That
+   is why the game started stuttering the moment that message appeared.
+   Writing only on change keeps the tests working and costs nothing. */
+function setBodyData(key, value){
+  if (document.body.dataset[key] !== value) document.body.dataset[key] = value;
+}
 const targetRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 40),
   new THREE.MeshBasicMaterial({ color:0xffd166, transparent:true, opacity:0.9 }));
 targetRing.visible = false;
@@ -5582,10 +6041,10 @@ function updateAim(t){
     const th = Math.max(0.4, Math.atan2(b.r*1.7, d) + 0.12);
     // Keep the destination identity secret until its arrival title. Debug
     // state records only that a destination exists, never its story name.
-    document.body.dataset.nextBody = 'mystery';
-    document.body.dataset.aimAngle = ang.toFixed(3);
-    document.body.dataset.aimThreshold = th.toFixed(3);
-    document.body.dataset.targetDistance = surf.toFixed(2);
+    setBodyData('nextBody', 'mystery');
+    setBodyData('aimAngle', ang.toFixed(3));
+    setBodyData('aimThreshold', th.toFixed(3));
+    setBodyData('targetDistance', surf.toFixed(2));
     // 1000 (was 800, before that 250) - that comment's own "~670" number was
     // already stale by the time it was written: repositioning Cucumber
     // Meadow to fix its angular overlap with Main Stacks (see WORLD_DEFS)
@@ -5601,8 +6060,8 @@ function updateAim(t){
     delete document.body.dataset.nextBody;
     delete document.body.dataset.aimAngle;
   }
-  document.body.dataset.gameState = state;
-  document.body.dataset.currentBody = cur.name;
+  setBodyData('gameState', state);
+  setBodyData('currentBody', cur.name);
   if (target){
     targetRing.visible = true;
     targetRing.position.copy(target.center);
@@ -5643,6 +6102,9 @@ function bezierCubicTangent(p0, c1, c2, p3, t, out){
 }
 function jumpTo(body){
   if (state !== 'walk' || !body) return;
+  // she is about to fly at it, so it needs its detail back before she arrives
+  lodExtraWorld = body.worldIndex;
+  applyWorldLOD();
   const p0 = her.position.clone();
   const n0 = herUp(V()).clone();
   const n1 = body.worldIndex === PIGEON_I
@@ -5800,6 +6262,9 @@ function startNotice(targetPos, subject, npcObj=null){
   noticeBubbleEl.classList.add('portrait', 'show');
 }
 function updateNotice(dt){
+  // state can outlive the object: a warp nulls `notice` while 'notice' is
+  // still the current state, and this function then threw every frame.
+  if (!notice){ state = 'walk'; noticeBubbleEl.classList.remove('portrait', 'show'); return; }
   notice.t += dt;
   const targetPos = notice.npcObj && notice.npcObj.isObject3D
     ? notice.npcObj.getWorldPosition(cB) : cB.copy(notice.targetPos);
@@ -5989,20 +6454,34 @@ const BRED_FAR = 8.5;   // fixed far distance between them during the wave
 const BRED_STRIDE_SPEED = 2.9;
 const CUT_HER = CONFIG.herName, CUT_BRED = CONFIG.yourName;   // 'Rachel 🐰' / 'Bred 🍞'
 // the reunion conversation (auto-plays; see cutsceneSayTick)
+/* Written to sound like two people, not a greeting card. The earlier version
+   had both of them explaining the metaphor out loud ("two fish that always
+   swim together", "they always find their way back to each other"), which is
+   what made it read as cringe: the scene already MEANS that, so saying it
+   flattens it. He points at the sky and lets slip something small and true
+   about himself instead, and the feeling sits underneath the words. */
 const CUT_STAR_TALK = [
-  { speaker:CUT_HER,  text:`Babe, look. The whole sky went pink. 🌸` },
-  { speaker:CUT_BRED, text:`See those stars right above us? That's Pisces. Two fish that always swim together.` },
-  { speaker:CUT_HER,  text:`And that little one, way out there, just starting to sparkle?` },
-  { speaker:CUT_BRED, text:`That's Gemini, jagi. The twins. They always find their way back to each other.` },
+  { speaker:CUT_HER,  text:`Babe. The sky just went pink. 🌸` },
+  { speaker:CUT_BRED, text:`It does that here. Those two, just above us, that's Pisces.` },
+  { speaker:CUT_HER,  text:`And the little one further out, the one that keeps blinking?` },
+  { speaker:CUT_BRED, text:`Gemini. I used to look for that one when I couldn't sleep.` },
 ];
+/* Written in Justin's own voice, taken from his handwritten letters to her.
+   He says "I love you so much" plainly and often, undercuts it with something
+   honest about himself ("and more than I show", "I'm sorry for being too
+   busy"), and reaches for a specific small thing rather than a grand image.
+   An earlier pass here removed the "I love you" entirely on the theory that
+   restraint reads as less cringe. That was wrong for this writer: the plain
+   statement IS his register, and taking it out made the scene sound like
+   someone else wrote it. */
 const CUT_LOVE_TALK = [
-  { speaker:CUT_HER,  text:`I missed you so much, jagi. Every single day.` },
-  { speaker:CUT_BRED, text:`I know, babe. I came all this way just to find you again.` },
-  { speaker:CUT_BRED, text:`I thought about you the whole time I was gone.` },
-  { speaker:CUT_HER,  text:`I love you, babe. I always will. 🍞🩷` },
+  { speaker:CUT_HER,  text:`I wasn't sure you'd actually be here.` },
+  { speaker:CUT_BRED, text:`I said I would be.` },
+  { speaker:CUT_BRED, text:`I love you so much, baby. More than I show.` },
+  { speaker:CUT_HER,  text:`I love you too. 🩷` },
 ];
 const CUT_LETTER_LINE = [
-  { speaker:CUT_BRED, text:`I wrote you something, jagi. There was too much to say out loud.` },
+  { speaker:CUT_BRED, text:`I wrote the rest down. There's no way one letter fits all of it.` },
 ];
 // ---- auto-playing cutscene dialogue: drives the normal dialog box but keeps
 // state==='bredcutscene', so the romantic sway camera keeps running underneath.
@@ -6466,7 +6945,7 @@ function updateLanding(dt){
       camera.position.y += (Math.random()-0.5)*shakeMag;
       camera.position.z += (Math.random()-0.5)*shakeMag;
     }
-    if (landing.t >= landingClipDuration() + 0.5){
+    if (landing.t >= landingClipDuration() + 0.25){
       camFill.intensity = 95;   // restore - only this close phase needed it dimmed
       landing.phase = 'orbit'; landing.t = 0;
       landing.orbitBasisA = arbitraryPerp(up);
@@ -6535,7 +7014,16 @@ function finalizeLanding(){
   arrive(bi);
 }
 function arrive(bi){
+  // Bred's messenger pigeon is parented to the SCENE (it swoops in through the
+  // air, so it cannot hang off Chicago's rotating group) and only two code
+  // paths used to dismiss it. Any other way of leaving Chicago - a warp, a
+  // debug goto, an interrupted letter - carried it to the next world, where a
+  // Chicago-only character stood around on Main Stacks. Leaving Chicago at all
+  // now ends it, whatever route was taken.
+  if (bi !== 0 && chicagoMessenger) dismissChicagoMessenger();
   curI = bi;
+  lodExtraWorld = null;
+  applyWorldLOD();
   playBgm(bi === GARDEN_I ? 'pixeltown' : 'executive', bi === GARDEN_I ? 3.5 : 1.5);
   state = 'walk';
   camYaw = 0;
@@ -6613,10 +7101,10 @@ function arrive(bi){
    into another state, e.g. Percy's flight). */
 let percyNear = false, percyFly = null, chippyNear = false, bbakNear = false, plazaNear = false, pickTarget = null;
 const PERCY_LINES = [
-  `Coo! Rachel… you found me. I have been waiting ALL day!`,
-  'The other pigeons talk too much. *flap flap* Anyway…',
-  'There is one more world out there, and somebody set it up just for you.',
-  'Hop on my back and hold tight! 🐦',
+  `Coo! Rachel, you found me. I've been waiting all day.`,
+  'The other pigeons talk too much. *flap flap* Anyway.',
+  `There's one more world out there. Someone set it up for you.`,
+  'Hop on and hold tight. 🐦',
 ];
 let dialog = null;   // dialog = { lines, idx, onDone, coo, lineT }
 // Driven by the main render loop's dt (see updateDialogTyping) instead of a
@@ -6670,16 +7158,23 @@ function positionDialogChoices(){
 function showResponseChoices(line){
   dialog.awaitingChoice = true;
   const options = [line.text, line.alt || `I think… ${line.text}`];
+  dialog.choiceOptions = options;
   dialogChoicesEl.innerHTML = '';
   options.forEach((text, i) => {
     const button = document.createElement('button');
     button.className = 'dialogChoice';
     button.type = 'button';
-    button.textContent = text;
+    // Numbered so the keyboard shortcut below is discoverable rather than
+    // secret knowledge.
+    button.innerHTML = '<span class="dialogChoiceKey">' + (i+1) + '</span>' + text;
     button.addEventListener('click', () => chooseDialogResponse(text));
     dialogChoicesEl.appendChild(button);
   });
   dialogChoicesEl.classList.remove('hidden');
+  // advanceDialog() refuses to do anything while a choice is pending, so
+  // leaving "press SPACE" on screen told the player to press a key that does
+  // nothing and read exactly like the game had frozen.
+  dialogNextEl.textContent = 'pick a reply  (1 / 2)';
   positionDialogChoices();
 }
 function chooseDialogResponse(text){
@@ -6687,8 +7182,20 @@ function chooseDialogResponse(text){
   playButtonSound('choice');
   dialog.chosenResponses.set(dialog.idx, text);
   dialog.awaitingChoice = false;
+  dialog.choiceOptions = null;
   dialogChoicesEl.classList.add('hidden');
+  dialogNextEl.textContent = 'press SPACE \u25b8';
   showDialogLine();
+}
+// Keyboard route through a choice. Without this the only way past a reply
+// prompt was a mouse click, which is a dead end for anyone playing with the
+// arrow keys and SPACE like the rest of the game teaches.
+function chooseDialogByKey(i){
+  if (!dialog || !dialog.awaitingChoice || !dialog.choiceOptions) return false;
+  const text = dialog.choiceOptions[i];
+  if (text == null) return false;
+  chooseDialogResponse(text);
+  return true;
 }
 function startDialog(lines, onDone, opts={}){
   state = 'talk';
@@ -7087,11 +7594,20 @@ function updateTheEnd(dt){
 addEventListener('keydown', (e) => {
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   keys[e.key] = true;
+  if ((e.key === '1' || e.key === '2') && state === 'talk' && chooseDialogByKey(+e.key - 1)) return;
   if (e.key === ' ' || e.key === 'Enter'){
     if (state === 'intro') startJourney();
-    else if (state === 'talk') advanceDialog();
+    else if (state === 'talk'){ if (!chooseDialogByKey(0)) advanceDialog(); }
     else if (state === 'landing') finalizeLanding();
     else if (state === 'walk'){
+      // introLocked freezes WALKING in updateWalk(), but this branch used to
+      // ignore it entirely. Mashing SPACE on the title screen (the screen
+      // literally says to press it) starts the journey and then, in the ~950ms
+      // before the messenger pigeon spawns, fires again with state already
+      // 'walk' and Main Stacks already aim-locked - so she leapt off Chicago
+      // still intro-locked and arrived unable to move, forever. Hard freeze,
+      // reachable by anyone who presses the button twice.
+      if (introLocked) return;
       if (chippyNear) talkChippy();
       else if (bbakNear) talkBbak();
       else if (plazaNear) talkActivePigeon();
@@ -7101,8 +7617,8 @@ addEventListener('keydown', (e) => {
   }
   // A picks up items during play ("press A to select"), and accepts dialogue
   if (e.key === 'a' || e.key === 'A'){
-    if (state === 'talk') advanceDialog();
-    else if (state === 'walk' && pickTarget){
+    if (state === 'talk'){ if (!chooseDialogByKey(0)) advanceDialog(); }
+    else if (state === 'walk' && pickTarget && !introLocked){
       if (pickTarget.cuke) pickupCuke();
       else if (curI === 2) pickupFood(pickTarget);
       else pickupBook(pickTarget);
@@ -7139,7 +7655,7 @@ function qaWarp(i){
   if (landing){ planetTitleEl.classList.remove('show'); landing = null; }
   // A number key can be pressed while an arrow is still held. Do not carry
   // stale movement state across the teleport/cutscene boundary.
-  for (const key of Object.keys(keys)) keys[key] = false;
+  clearHeldKeys();
   bodies.forEach((b) => {
     b.missionDone = b.worldIndex < i;                   // only worlds before the destination are skipped
   });
@@ -7188,7 +7704,23 @@ function resetEmeraldMeadowForQA(){
   wr.cuke.visible = false;
   refreshBbakGuide(); refreshFoodPocket();
 }
-addEventListener('keyup', (e) => { keys[e.key] = false; });
+addEventListener('keyup', (e) => {
+  keys[e.key] = false;
+  // macOS never delivers keyup for ordinary keys while Command is held, so by
+  // the time Command itself comes up, anything pressed during it is still
+  // latched. Wipe the board rather than trust those individual events.
+  if (e.key === 'Meta') clearHeldKeys();
+});
+
+// A key is only ever un-pressed by its own keyup, so ANY path that eats that
+// event - switching tabs or apps, clicking outside the window, a system dialog
+// stealing focus mid-step - leaves that direction held down forever and she
+// walks off on her own with nobody touching the keyboard. Every one of those
+// paths fires one of the events below, so clear the whole set there.
+function clearHeldKeys(){ for (const k of Object.keys(keys)) keys[k] = false; }
+addEventListener('blur', clearHeldKeys);
+addEventListener('pagehide', clearHeldKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldKeys(); });
 
 // The control-legend chip (#hint) used to be shown once at game start and
 // never hidden again, so it sat on screen through every conversation and
@@ -7538,6 +8070,7 @@ const dialogEl = document.getElementById('dialog');
 const dialogTextEl = document.getElementById('dialogText');
 const dialogNameEl = document.getElementById('dialogName');
 const dialogChoicesEl = document.getElementById('dialogChoices');
+const dialogNextEl = document.getElementById('dialogNext');
 const irisEl = document.getElementById('iris');
 const cardOverlay = document.getElementById('cardOverlay');
 
@@ -7676,16 +8209,16 @@ function showBookPop(color, title){
 /* ---------- Chicago intro: Bred's messenger pigeon + letter ---------- */
 const CHICAGO_LETTER_LINES = [
   `Coo! Rachel? …Rachel! Oh good, I found you. *pant pant*`,
-  { speaker:'Rachel 🐰', text:`Whoa, a pigeon? Are you… okay? You look like you flew all the way here.`, alt:`Easy, little pigeon. Catch your breath. Did you come here for me?` },
+  { speaker:'Rachel 🐰', text:`Whoa, a pigeon? Are you okay? You look like you flew all the way here.`, alt:`Easy, little pigeon. Catch your breath. Did you come here for me?` },
   `I flew a LONG way. I have something for you… a letter. 💌 It's from Bred.`,
   { speaker:'Rachel 🐰', text:`From Bred? What is all this…`, alt:`Bred sent you? Okay, now I really need to hear this.` },
   `He couldn't FaceTime today, so he wrote this instead:`,
-  `"Beanie, I built you a little universe. Every world is something you love. Leap across them all and follow them to the very end…"`,
+  `"Beanie, I built you a little universe. Leap across all of it, all the way to the end..."`,
   `"…and I'll be waiting for you there. Come find me. 🤍 Bred"`,
   { speaker:'Rachel 🐰', text:`He built me a whole universe? …okay. Okay! I'm doing this.`, alt:`A whole universe from Bred… there's no way I'm turning back now.` },
-  `Oh, almost forgot! He also sent this tiny notebook. 📘 Somewhere to keep records of things, he said, for whatever you find along the way.`,
+  `Oh, almost forgot. He sent this notebook too. 📘 For whatever you find out there, he said.`,
   { speaker:'Rachel 🐰', text:`Thank you for carrying all that this far, little pigeon.`, alt:`You flew all this way for me. Thank you. You did amazing.` },
-  `So don't stop, okay? Aim at the next little world and leap. Off you go!`,
+  `So don't stop, okay? Aim at the next world and leap.`,
 ];
 // A small folded letter, clamped in the messenger's beak - this pigeon is
 // the only one carrying anything, so it's built here rather than as a
@@ -8372,8 +8905,55 @@ function maybeShoot(dt){
 /* ---------- main loop ---------- */
 const clock = new THREE.Clock();
 let simT = 0;
+/* Occlusion culling, planet edition.
+
+   Standing on Pigeon Plaza cost 2113 draw calls a frame and the Garden pushed
+   2.8M triangles, because every object on the FAR side of the globe is still
+   submitted: it sits inside the view frustum, so three.js keeps it, and the
+   GPU rasterises it only to have the planet's own body win the depth test.
+   Nobody can ever see those objects.
+
+   Layers, not .visible: the game, the world LOD and the conversation stage all
+   drive .visible for their own reasons, and a fourth writer would fight them.
+   Moving an object to layer 1 takes it out of the camera's render without
+   touching any state those three own. Throttled, with a generous margin so
+   nothing pops at the horizon. */
+const CULL_LAYER = 1;
+let farSideCulled = [];
+let cullTick = 0;
+const cullA = new THREE.Vector3(), cullB = new THREE.Vector3();
+function updateFarSideCull(){
+  if ((cullTick++ % 8) !== 0) return;
+  const b = bodies[curI];
+  if (!b || !b.isWorld || !b.group) return;
+  for (const c of farSideCulled) c.layers.set(0);
+  farSideCulled.length = 0;
+  cullA.subVectors(camera.position, b.center);
+  if (cullA.lengthSq() < 1e-6) return;
+  cullA.normalize();
+  // Orbiting things (pigeons, clouds, loose pages) hang off a pivot Group that
+  // sits at the PLANET CENTRE, so the pivot's own world position is the centre
+  // and the first version of this skipped every one of them - which is why
+  // Pigeon Plaza barely improved. Descend one level into anything parked at
+  // the centre and test the real objects instead.
+  const consider = (c) => {
+    if (!c.visible) return;
+    c.getWorldPosition(cullB);
+    cullB.sub(b.center);
+    if (cullB.lengthSq() < 0.25){                 // a pivot, not a placed object
+      if (c.children) for (const g of c.children) consider(g);
+      return;
+    }
+    // -0.35 keeps a wide band past the horizon on screen, so the cull line is
+    // always well behind what the camera can actually see.
+    if (cullB.normalize().dot(cullA) < -0.35){ c.layers.set(CULL_LAYER); farSideCulled.push(c); }
+  };
+  const kids = b.group.children;
+  for (let i = 1; i < kids.length; i++) consider(kids[i]);
+}
 function step(dt){
   simT += dt;
+  updateFarSideCull();
   const t = simT;
   updateBgmDucking(dt);
   for (const fn of animators) fn(t, dt);
@@ -8450,11 +9030,36 @@ function step(dt){
 let debugFreeze = false;      // when true, the loop stops stepping/rendering so a
                                // one-off debug camera shot (framePoint/lookAt) survives
                                // long enough for an external screenshot to capture it.
+/* A throw anywhere inside step() used to kill requestAnimationFrame outright:
+   the picture freezes, input does nothing, and the only way out is a reload.
+   For something someone is opening as a gift that is the worst possible
+   failure, and it is reachable - updateNotice() dereferences `notice`, and
+   another path nulls it without clearing the state.
+
+   So: catch it, drop whatever cutscene was mid-flight, and put her back on her
+   feet in 'walk'. The frame is lost, the game is not. It reports once rather
+   than spamming, and the next frame carries on. */
+let loopErrors = 0;
+function recoverFromLoopError(err){
+  loopErrors++;
+  if (loopErrors <= 3) console.error('[recovered] frame step failed in state "' + state + '":', err);
+  notice = null; landing = null; flight = null; percyFly = null;
+  cukeReveal = null; bredGreet = null;
+  if (state !== 'walk' && state !== 'intro' && state !== 'talk'){
+    state = 'walk';
+    if (noticeBubbleEl) noticeBubbleEl.classList.remove('portrait', 'show');
+  }
+}
 function tick(){
   requestAnimationFrame(tick);
   if (debugFreeze) return;
-  step(Math.min(clock.getDelta(), 0.05));
-  renderScene();
+  try {
+    step(Math.min(clock.getDelta(), 0.05));
+    renderScene();
+  } catch (err){
+    recoverFromLoopError(err);
+    try { renderScene(); } catch (e2){ /* a second failure: skip this frame */ }
+  }
 }
 tick();
 
@@ -8474,7 +9079,84 @@ window.__world = {
     return this.bredWaveDebug ? this.bredWaveDebug() : 'stepped';
   },
   get visited(){ return [...visitedWorlds]; },
-  get target(){ return target ? (discoveredWorlds.has(target.worldIndex) ? target.name : '???') : null; },
+  // Which movement keys the game currently believes are held down. A key that
+  // is still listed here while nobody is touching the keyboard is the "she
+  // walks off on her own" bug - see clearHeldKeys().
+  heldKeys(){ return Object.keys(keys).filter((k) => keys[k]); },
+  /* Visual QA needs the camera to land on the SUBJECT every time. framePoint()
+     derives its offset from a fixed world axis, so which side it ends up on
+     depends on where the subject happens to sit - which is why QA screenshots
+     kept framing a pigeon instead of the thing under test. This puts the
+     camera at a chosen azimuth around the subject's own surface normal. */
+  frameSubject(x, y, z, azimuthDeg = 0, dist = 4, height = 1.2){
+    const p = new THREE.Vector3(x, y, z);
+    const up = V().subVectors(p, bodies[curI].center).normalize();
+    const a = arbitraryPerp(up), b2 = V().crossVectors(up, a).normalize();
+    const rad = azimuthDeg * Math.PI/180;
+    const dir = V().copy(a).multiplyScalar(Math.cos(rad)).addScaledVector(b2, Math.sin(rad));
+    camera.position.copy(p).addScaledVector(dir, dist).addScaledVector(up, height);
+    camera.up.copy(up);
+    camera.lookAt(p);
+    debugFreeze = true;
+    renderScene();
+    return { azimuthDeg, dist };
+  },
+  /* Put her on the ground beside a named NPC and face her at it, so an
+     automated reviewer can open a real conversation instead of having to walk
+     the maze. Returns the distance left to close. */
+  standNear(name = 'chippy', gap = 2.6){
+    const targets = {
+      chippy: () => worldRefs.books && worldRefs.books.chippy.getWorldPosition(new THREE.Vector3()),
+    };
+    const get = targets[name];
+    const npc = get && get();
+    if (!npc) return 'no such npc: ' + name;
+    const b = bodies[curI];
+    const n = V().subVectors(npc, b.center).normalize();
+    const side = arbitraryPerp(n);
+    const standN = V().copy(n).addScaledVector(side, gap / b.r).normalize();
+    const p = V().copy(b.center).addScaledVector(standN, b.r);
+    orientation.copy(quatFromBasis(standN, tangentToward(p, standN, npc)));
+    updatePose();
+    followCam(1, her.position, herUp(tmpV), herFwd(tmpV2), camDist, true);
+    return +her.position.distanceTo(npc).toFixed(2);
+  },
+  lodState(){ return { curI, lodExtraWorld, bodies: bodies.filter(b=>b.isWorld).map((b,i)=>({
+    i, name:b.name, shown:b._lodShown, hidden:(b._lodHidden||[]).length,
+    visibleChildren:b.group.children.filter(c=>c.visible).length, children:b.group.children.length })) }; },
+  // Honest perf probe. renderer.info resets on every renderer.render() call,
+  // and the scene draws through an EffectComposer (several passes per frame),
+  // so a naive read reports only the last fullscreen quad. Turn auto-reset
+  // off, count over real animation frames, and divide.
+  perf(ms = 1500){
+    const info = renderer.info;
+    info.autoReset = false;
+    info.reset();
+    let frames = 0;
+    const t0 = performance.now();
+    return new Promise((res) => {
+      const tick = () => {
+        frames++;
+        if (performance.now() - t0 < ms){ requestAnimationFrame(tick); return; }
+        const secs = (performance.now() - t0) / 1000;
+        let meshes = 0, visible = 0;
+        scene.traverse((o) => { if (o.isMesh || o.isInstancedMesh){ meshes++; if (o.visible) visible++; } });
+        const out = {
+          world: bodies[curI].name,
+          fps: +(frames/secs).toFixed(1),
+          drawCallsPerFrame: Math.round(info.render.calls / frames),
+          trianglesPerFrame: Math.round(info.render.triangles / frames),
+          meshesInScene: meshes, visibleMeshes: visible,
+          geometries: info.memory.geometries, textures: info.memory.textures,
+          programs: info.programs ? info.programs.length : null,
+          pixelRatio: renderer.getPixelRatio(),
+        };
+        info.autoReset = true;
+        res(out);
+      };
+      requestAnimationFrame(tick);
+    });
+  },
   pos(){ return her.position.toArray().map(v => +v.toFixed(2)); },
   lookAt(x, y, z){                  // point the raw camera at a world position (debug only)
     camera.lookAt(x, y, z);
@@ -8737,6 +9419,9 @@ window.__world = {
   waitFor(ms){ return new Promise((r) => setTimeout(r, ms)); },
   start(){ startJourney(); },
   giftBooks(){ return worldRefs.books ? worldRefs.books.giftBooks.map(g => ({ taken:g.taken,
+    // beacon/halo/beam are the "come find me" signal - they must stay off
+    // until Chippy has actually asked for the books (qa/sim.js asserts this)
+    glowing: !!(g.beacon && g.beacon.visible),
     pos: g.holder.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)) })) : null; },
   booksQuest(){ return { ...booksQuest }; },
   plazaInfo(){ const h = plazaTargetHolder(); return {
