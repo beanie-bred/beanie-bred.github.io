@@ -5,7 +5,7 @@
 - Read `HANDOFF.md` at the repo root before doing anything else. It holds the current state, the prioritized next steps, the QA procedure and the hard-won gotchas. The old account's local memory files did not carry over, so `HANDOFF.md` replaces them.
 - `main` is deployed to GitHub Pages at https://beanie-bred.github.io/. The game is the single file `index.html` plus `vendor/`, `game-assets/`, `audio/`, `books/`, `stickers/` and `logo.png`.
 - Run `bash qa/check-syntax.sh` before every commit, and load the page to confirm `window.__world` exists with zero console errors.
-- Stage files by explicit path. Never use `git add -A` or `git commit -a`, because Git LFS rules make about 52 old image and blend files appear modified when they are not.
+- Stage files by explicit path rather than `git add -A`. If old image or blend files ever show as modified without being edited, they are LFS phantom changes: exempt their folder in `.gitattributes` instead of committing them.
 - Any new asset the game loads at runtime must be exempted from LFS in `.gitattributes`, or GitHub Pages will serve a pointer file.
 - Confirm scope with Justin before starting a large feature.
 - At the end of a session, add a dated entry to the top of `references/Documentation/ROADMAP.md` and update sections 3 and 4 of `HANDOFF.md`.

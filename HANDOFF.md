@@ -112,7 +112,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 - Beanie has no true sitting pose. `sit(true)` holds Idle on the title screen and during the Percy mount.
 - Bred is now a rigged model (`game-assets/bred/bred_anim.glb` with Wave, Idle and Walk clips). Older notes describing an unrigged Bred with a whole-body bob are out of date.
 - Deferred items from the July 17 design review: A1 camera-occlusion fade, A2 to A4 Garden bloom and flower clearing, A5 ring edge-on softening, A6 Pigeon Plaza contrast, A7 Chicago far-side dressing, B2 mission-banner hide audit, B3 landing UI sequencing, C2 sticker reachability audit, C3 letter and notebook props, C5 fall-cutscene pacing and C6 cross-world sound cohesion. B7 (keyboard dialogue choices) was completed in December.
-- The working tree shows about 52 "modified" PNG, blend and screenshot files under `percy/` and `references/`. These are phantom changes caused by Git LFS rules applying to files that were originally committed as regular blobs. They are not real edits. Do not commit them (see section 6).
+- Resolved on 2026-12-04: 52 PNG and blend files under `percy/` and `references/` used to show as modified in every fresh checkout. `.gitattributes` now exempts them from LFS, so the working tree is clean (see section 6).
 
 ---
 
@@ -182,7 +182,7 @@ Then open `http://localhost:8788/?qa=claude`. The `?qa=claude`, `?qa=codex` or `
 These were previously kept in the old account's local "gotchas" memory file, which did not carry over.
 
 - **Git LFS and GitHub Pages.** GitHub Pages cannot serve LFS pointers. Everything under `game-assets/`, `stickers/` and `logo.png` is exempted from LFS in `.gitattributes`. Any new runtime asset (for example a new `.png` the game loads) must get the same exemption, or it will deploy as a 130-byte pointer and fail to load.
-- **Phantom LFS changes.** Many older PNG and blend files were committed as regular blobs before the LFS rules existed, so `git status` reports them as modified. Do not run `git add -A` or `git commit -a`. Stage files by explicit path. Do not run `git lfs migrate` or rewrite history without Justin's sign-off.
+- **Phantom LFS changes.** Older PNG and blend files committed as regular blobs before the LFS rules existed will show as modified unless `.gitattributes` exempts them. The known folders are exempted at the bottom of that file. If new phantom changes appear, add a per-folder exemption rather than committing them, because committing would replace real images with pointer files. Stage files by explicit path rather than `git add -A`. Do not run `git lfs migrate` or rewrite history without Justin's sign-off.
 - **Merge conflict markers broke the live site once** (July 17). After any merge or stash pop, search `index.html` for `<<<<<<<` before committing.
 - **One inline module.** Any syntax error anywhere kills the whole game. Prefer backticks for dialogue strings, since apostrophes are everywhere in dialogue.
 - **Temporal dead zone.** Code that runs during module init must not read `let` or `const` values declared further down the file.
