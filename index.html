@@ -4226,21 +4226,21 @@ animators.push((t, dt) => {
 const booksQuest = { phase:0, got:0, need:5 };   // 0=find Chippy, 1=collecting, 2=done
 function chippyPos(out){ return worldRefs.books.chippy.getWorldPosition(out || new THREE.Vector3()); }
 const CHIPPY_ASK_LINES = [
-  `Oh! Hello Rachel. *yaaawn* …I was just about to make some tea. 🍵`,
-  { speaker:'Rachel 🐰', text:`Chippy! I didn't expect to find you way out here, buried in books.`, alt:`Of course I'd find you in the coziest pile of books imaginable, Chippy.` },
-  `Say, do a little something for me, and I'll tell you exactly where to go next. Deal?`,
-  { speaker:'Rachel 🐰', text:`Deal. What do you need, Chippy?`, alt:`I'm listening. What's the job?` },
-  `Bring me 5 of your favourite books from around here. The glowy ones! ✨`,
-  `Press A to pick each one up, then come back to me. Off you pop!`,
+  `Oh! Hello Rachel. *yaaawn* I was just about to make tea. 🍵`,
+  { speaker:'Rachel 🐰', text:`Chippy! I should have guessed you'd be out here, under a pile of books.`, alt:`Found you. Buried in books, obviously.` },
+  `Do something for me first, and I'll tell you where to go next. Deal?`,
+  { speaker:'Rachel 🐰', text:`Deal. What do you need?`, alt:`I'm listening. What's the job?` },
+  `Five of your favourites from around here. The glowy ones. ✨`,
+  `Press A to pick one up. Bring them back to me.`,
 ];
 const CHIPPY_NEED_MORE = [
-  `Mmm, a lovely start… but that's not 5 yet. Keep looking! 📚`,
+  `Good start. That's not five yet, though. Keep looking. 📚`,
 ];
 const CHIPPY_DONE_LINES = [
-  `Ooh! Now THESE are good picks. *happy squeak* 🥔`,
-  `Perfect reading for a slow afternoon. Thank you, Rachel!`,
-  { speaker:'Rachel 🐰', text:`Happy to help. Now, you promised: where do I go?`, alt:`A deal's a deal, Chippy. Where am I headed next?` },
-  `Just like I said! Aim past the tallest stack and leap. There's a polar bear waiting on the next planet, go find him! 🤍`,
+  `Ooh. These are good ones. *happy squeak* 🥔`,
+  `Perfect for a slow afternoon. Thank you, Rachel.`,
+  { speaker:'Rachel 🐰', text:`Happy to help. Now, you promised. Where do I go?`, alt:`A deal's a deal. Where am I headed?` },
+  `Aim past the tallest stack and leap. There's a polar bear on the next planet. Go find him. 🤍`,
 ];
 bodies[1].guideNear = 3.6;
 function nearestUncollected(){
@@ -6448,18 +6448,26 @@ const CUT_HER = CONFIG.herName, CUT_BRED = CONFIG.yourName;   // 'Rachel 🐰' /
    about himself instead, and the feeling sits underneath the words. */
 const CUT_STAR_TALK = [
   { speaker:CUT_HER,  text:`Babe. The sky just went pink. 🌸` },
-  { speaker:CUT_BRED, text:`It does that here. Those two, just above us — that's Pisces.` },
+  { speaker:CUT_BRED, text:`It does that here. Those two, just above us, that's Pisces.` },
   { speaker:CUT_HER,  text:`And the little one further out, the one that keeps blinking?` },
   { speaker:CUT_BRED, text:`Gemini. I used to look for that one when I couldn't sleep.` },
 ];
+/* Written in Justin's own voice, taken from his handwritten letters to her.
+   He says "I love you so much" plainly and often, undercuts it with something
+   honest about himself ("and more than I show", "I'm sorry for being too
+   busy"), and reaches for a specific small thing rather than a grand image.
+   An earlier pass here removed the "I love you" entirely on the theory that
+   restraint reads as less cringe. That was wrong for this writer: the plain
+   statement IS his register, and taking it out made the scene sound like
+   someone else wrote it. */
 const CUT_LOVE_TALK = [
   { speaker:CUT_HER,  text:`I wasn't sure you'd actually be here.` },
   { speaker:CUT_BRED, text:`I said I would be.` },
-  { speaker:CUT_BRED, text:`I kept a list of things to tell you, jagi. It got long.` },
-  { speaker:CUT_HER,  text:`Then start with the first one. 🩷` },
+  { speaker:CUT_BRED, text:`I love you so much, baby. More than I show.` },
+  { speaker:CUT_HER,  text:`I love you too. 🩷` },
 ];
 const CUT_LETTER_LINE = [
-  { speaker:CUT_BRED, text:`The rest of it I wrote down. I'm better on paper.` },
+  { speaker:CUT_BRED, text:`I wrote the rest down. There's no way one letter fits all of it.` },
 ];
 // ---- auto-playing cutscene dialogue: drives the normal dialog box but keeps
 // state==='bredcutscene', so the romantic sway camera keeps running underneath.
@@ -7079,10 +7087,10 @@ function arrive(bi){
    into another state, e.g. Percy's flight). */
 let percyNear = false, percyFly = null, chippyNear = false, bbakNear = false, plazaNear = false, pickTarget = null;
 const PERCY_LINES = [
-  `Coo! Rachel… you found me. I have been waiting ALL day!`,
-  'The other pigeons talk too much. *flap flap* Anyway…',
-  'There is one more world out there, and somebody set it up just for you.',
-  'Hop on my back and hold tight! 🐦',
+  `Coo! Rachel, you found me. I've been waiting all day.`,
+  'The other pigeons talk too much. *flap flap* Anyway.',
+  'There's one more world out there. Someone set it up for you.',
+  'Hop on and hold tight. 🐦',
 ];
 let dialog = null;   // dialog = { lines, idx, onDone, coo, lineT }
 // Driven by the main render loop's dt (see updateDialogTyping) instead of a
@@ -8187,16 +8195,16 @@ function showBookPop(color, title){
 /* ---------- Chicago intro: Bred's messenger pigeon + letter ---------- */
 const CHICAGO_LETTER_LINES = [
   `Coo! Rachel? …Rachel! Oh good, I found you. *pant pant*`,
-  { speaker:'Rachel 🐰', text:`Whoa, a pigeon? Are you… okay? You look like you flew all the way here.`, alt:`Easy, little pigeon. Catch your breath. Did you come here for me?` },
+  { speaker:'Rachel 🐰', text:`Whoa, a pigeon? Are you okay? You look like you flew all the way here.`, alt:`Easy, little pigeon. Catch your breath. Did you come here for me?` },
   `I flew a LONG way. I have something for you… a letter. 💌 It's from Bred.`,
   { speaker:'Rachel 🐰', text:`From Bred? What is all this…`, alt:`Bred sent you? Okay, now I really need to hear this.` },
   `He couldn't FaceTime today, so he wrote this instead:`,
-  `"Beanie, I built you a little universe. Every world is something you love. Leap across them all and follow them to the very end…"`,
+  `"Beanie, I built you a little universe. Leap across all of it, all the way to the end..."`,
   `"…and I'll be waiting for you there. Come find me. 🤍 Bred"`,
   { speaker:'Rachel 🐰', text:`He built me a whole universe? …okay. Okay! I'm doing this.`, alt:`A whole universe from Bred… there's no way I'm turning back now.` },
-  `Oh, almost forgot! He also sent this tiny notebook. 📘 Somewhere to keep records of things, he said, for whatever you find along the way.`,
+  `Oh, almost forgot. He sent this notebook too. 📘 For whatever you find out there, he said.`,
   { speaker:'Rachel 🐰', text:`Thank you for carrying all that this far, little pigeon.`, alt:`You flew all this way for me. Thank you. You did amazing.` },
-  `So don't stop, okay? Aim at the next little world and leap. Off you go!`,
+  `So don't stop, okay? Aim at the next world and leap.`,
 ];
 // A small folded letter, clamped in the messenger's beak - this pigeon is
 // the only one carrying anything, so it's built here rather than as a
