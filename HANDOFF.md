@@ -99,33 +99,33 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 10. Fixed a SyntaxError (an apostrophe inside a single-quoted string) that took the whole game down, and fixed the syntax gate that let it pass by switching it to module-goal parsing.
 11. Made the frame loop crash-proof (a throw in `step()` now recovers to `walk` instead of freezing), fixed a notice-state softlock after a warp, unmirrored book covers, and added far-side culling through layers. Added `qa/audit.js` (580 assertions).
 
-### Verified in this handoff session
+### Verified on 2026-12-04 (headless Chromium, software rendering)
 
-- `bash qa/check-syntax.sh` passes ("module parses clean").
-- A live browser run could not be performed in this session because the environment's permission policy blocked starting a local server. The next session should run the full QA procedure in section 5 before making changes.
+- The game boots with zero console errors. `qa/sim.js` (40 scenarios) and `qa/audit.js` (3 passes) report no gameplay failures: no crashes, softlocks or latched keys.
+- Expected false failures on a machine without a GPU: every fps check (2 to 7 fps), "render loop stalled" in the simulator, and "w2 stuck in notice" in the audit. The notice beat ends after 3 s of game time, but at 4 fps the clamped 0.05 s frames make the audit's 7.5 s wait only about 1.7 s of game time.
+- The audit's Garden triangle check also fails when run straight after landing, because the camera is still high. The count settles from about 1.08M to about 717k within a few seconds.
+- Render cost measured from each world's landing spot after settling: Chicago 81 draw calls, Main Stacks 351, Emerald Meadow 391, Pigeon Plaza 752 (budget 900), Garden 704k triangles (budget 1.2M).
 
 ### Known open problems
 
-- Pigeon Plaza issues about 1,900 draw calls against a 900 budget. The cost is many-part pigeons genuinely in view, so the fix is instancing the crowd pigeons.
-- The Garden renders about 2.77 million triangles from a few dense models. The fix is decimating those models in Blender.
+- Resolved on 2026-12-04: Pigeon Plaza draw calls (3,190 to about 750) and Garden triangles (2.77M to about 705k). See the ROADMAP entry for the causes.
+- Frame rate on a real laptop has not been measured since the performance work. Only the budget counts above are verified.
 - There is no save or resume. The code states that no localStorage is used, so closing the tab mid-journey restarts the game.
 - Beanie has no true sitting pose. `sit(true)` holds Idle on the title screen and during the Percy mount.
 - Bred is now a rigged model (`game-assets/bred/bred_anim.glb` with Wave, Idle and Walk clips). Older notes describing an unrigged Bred with a whole-body bob are out of date.
-- Deferred items from the July 17 design review: A1 camera-occlusion fade, A2 to A4 Garden bloom and flower clearing, A5 ring edge-on softening, A6 Pigeon Plaza contrast, A7 Chicago far-side dressing, B2 mission-banner hide audit, B3 landing UI sequencing, C2 sticker reachability audit, C3 letter and notebook props, C5 fall-cutscene pacing and C6 cross-world sound cohesion. B7 (keyboard dialogue choices) was completed in December.
+- Deferred items from the July 17 design review: A1 camera-occlusion fade, A2 and A4 Garden bloom and faceted geometry, A5 ring edge-on softening, A6 Pigeon Plaza contrast, A7 Chicago far-side dressing, B2 mission-banner hide audit, B3 landing UI sequencing, C2 sticker reachability audit, C3 letter and notebook props, C5 fall-cutscene pacing and C6 cross-world sound cohesion. B7 (keyboard dialogue choices) was completed in December.
 - Resolved on 2026-12-04: 52 PNG and blend files under `percy/` and `references/` used to show as modified in every fresh checkout. `.gitattributes` now exempts them from LFS, so the working tree is clean (see section 6).
 
 ---
 
 ## 4. Next steps, in priority order
 
-1. **Run a full live QA pass** (section 5) on the current `main` to confirm the December fixes hold in a real browser.
-2. **Card message review by Justin.** `CONFIG.cardMessage` near line 635 of `index.html` holds the birthday card text. It is the only content that only Justin can write. Confirm it is final.
-3. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
-4. **Pigeon Plaza performance**: instance the crowd pigeons to get under the 900 draw-call budget.
-5. **Garden performance**: decimate the dense Garden models.
-6. **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
-7. **A-tier visual polish** from the July 17 review list in section 3.
-8. Optional juice items in `references/Documentation/JUICE_BACKLOG.md`.
+1. **Card message review by Justin.** `CONFIG.cardMessage` near line 635 of `index.html` holds the birthday card text. It is the only content that only Justin can write. Confirm it is final.
+2. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
+3. **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
+4. **A-tier visual polish** from the July 17 review list in section 3 (A3, the flower blocking the ending camera, is done).
+5. If Emerald Meadow ever needs headroom, its 60 sheep could get the same merged-mesh treatment as the pigeons.
+6. Optional juice items in `references/Documentation/JUICE_BACKLOG.md`.
 
 Before starting any large feature (save system, avatar changes, new cutscenes), confirm scope with Justin first. The docs repeat this rule for the rigged avatar work in particular.
 
@@ -146,13 +146,13 @@ Then open `http://localhost:8788/?qa=claude`. The `?qa=claude`, `?qa=codex` or `
 
 1. `bash qa/check-syntax.sh` must print "module parses clean (module goal)". Never replace it with a plain `node --check` on a `.js` file; that exact mistake shipped a dead build.
 2. Load the page and confirm `window.__world` exists with zero console errors. A syntax pass does not catch runtime ReferenceErrors or temporal-dead-zone faults, and both have taken the site down before.
-3. Run `qa/sim.js` (25 or more scenarios) and confirm zero failures.
+3. Run `qa/sim.js` (25 or more scenarios) and confirm zero failures. Without a GPU, ignore fps and "render loop stalled" failures (see section 3).
 4. For larger changes, run `qa/audit.js`.
 5. For visual changes, use `qa/visual.js` checkpoints and look at the screenshots. Do not judge framing from `framePoint()` shots alone.
 
 ### Useful debug surface (`window.__world`, defined near the end of `index.html`)
 
-`start()`, `goto(i)`, `gotoPercy()`, `gotoCouch()`, `standNear(...)`, `frameSubject(...)`, `framePoint(x,y,z,planetCenter,dist)`, `freeze(bool)`, `clearIntroLock()`, `setMissionDone(...)`, `bgmDebug()`, `percyFlyDebug()`, `heldKeys()`, `state`, `pos()`. Number keys 1 to 5 in game warp to each world and clear mission gates.
+`start()`, `goto(i)`, `gotoPercy()`, `gotoCouch()`, `standNear(...)`, `frameSubject(...)`, `framePoint(x,y,z,planetCenter,dist)`, `freeze(bool)`, `clearIntroLock()`, `setMissionDone(...)`, `bgmDebug()`, `percyFlyDebug()`, `heldKeys()`, `perf(ms)`, `triBreakdown(top, byGeo)`, `state`, `pos()`. Number keys 1 to 5 in game warp to each world and clear mission gates.
 
 ### Where things live in `index.html`
 
@@ -188,6 +188,9 @@ These were previously kept in the old account's local "gotchas" memory file, whi
 - **Temporal dead zone.** Code that runs during module init must not read `let` or `const` values declared further down the file.
 - **Rendering** must go through `renderScene()`, not `renderer.render()`, or bloom will not apply.
 - **Visibility.** The game, the world LOD and the conversation stage all write `.visible`. Far-side culling uses layers instead. Do not add a fourth `.visible` writer.
+- **Layers do not inherit.** three.js tests layers per object and always draws a Group's children, so anything put on a layer must be put there mesh by mesh.
+- **Planet-wide instanced fields** must go through `InstancedChunks`, or they can never be culled. It keeps `setMatrixAt`, `setColorAt` and the original indices.
+- **Shared pigeon geometry.** `plushPigeon()` shares cached geometry and materials across every pigeon. Never dispose or recolour a pigeon's parts in place.
 - **Blender export.** The glTF exporter bakes the edit-bone rest pose when no action is assigned. Bake the intended default pose into a real action before exporting a rigged character.
 - **Arm "fixes".** Do not rotate UpperArmL/R to fix an arm swing without checking from the normal follow camera. Three such attempts were reverted.
 - **Rodin models** have no consistent forward axis. Tune `rotateY` per model.
