@@ -5791,9 +5791,13 @@ function updateTalkCam(dt){
   // shot: at the old floor of 3.6 a small, seated subject like Chippy sat fully
   // in frame, books and all, which both read as a wide shot and showed the
   // stack he is perched on being sliced by the staged floor.
-  const closeDistance = beanieFocus
-    ? Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6))
-    : Math.max(1.7, Math.min(4.5, subjectHeight*0.95 + 0.7));
+  // Chippy ONLY. He is small and perched on a stack of books, so the standard
+  // distance framed him head to toe with the stack in shot; everyone else was
+  // already framed well and goes back to the original formula.
+  const isChippy = !!(worldRefs.books && dialog.npcObj === worldRefs.books.chippy);
+  const closeDistance = (!beanieFocus && isChippy)
+    ? Math.max(1.7, Math.min(4.5, subjectHeight*0.95 + 0.7))
+    : Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6));
   // Rescale camFill for this frame's actual shooting distance - see the
   // constants' comment above. Small subjects (pigeons) sit at the 1.9 floor,
   // furthest from camFill's tuned range, so they're what gets hit hardest
@@ -5817,7 +5821,6 @@ function updateTalkCam(dt){
 
   // Chippy is perched at a hand-tuned seated angle, so only rotate his loaded
   // model around the pile's own normal. Every other NPC can turn as a whole.
-  const isChippy = worldRefs.books && dialog.npcObj === worldRefs.books.chippy;
   if (isChippy && worldRefs.books.chippyModel){
     const cN = worldRefs.books.chippyN;
     const chippyModelObj = worldRefs.books.chippyModel;
