@@ -28,6 +28,7 @@
     filter:drop-shadow(0 6px 30px rgba(0,0,0,.35)) drop-shadow(0 0 60px rgba(150,180,255,.25));
     animation:logoFloat 4.2s ease-in-out infinite}
   @keyframes logoFloat{50%{transform:translateY(-10px)}}
+  #startOver{display:block;margin-top:0.6vh;font-size:0.5em;font-weight:600;opacity:0.8}
   #pressSpace{margin-top:2.4vh;font-size:clamp(22px,4.2vw,34px);font-weight:700;color:#fff6e6;
     letter-spacing:1.5px;animation:pulseTxt 1.6s ease-in-out infinite}
   @keyframes pulseTxt{0%,100%{text-shadow:0 0 22px rgba(255,209,102,.85),0 0 46px rgba(255,209,102,.5)}
@@ -5685,8 +5686,8 @@ let state = 'intro';       // intro | walk | fly | talk | doodlesreunion | percy
 // conversation ever opened.
 let introLocked = false;
 const visitedWorlds = new Array(WORLD_DEFS.length).fill(false);
-// Session-only discovery: reloading starts a fresh trial with every future
-// destination secret again. No localStorage or cookie is used.
+// Worlds whose names she has discovered. Saved with her progress (see save &
+// resume), so a resumed journey keeps names she has already seen.
 const discoveredWorlds = new Set();
 const keys = {};
 // Slowed from 12.0 per request ("she moves too fast, no sense of weight") -
@@ -6464,7 +6465,7 @@ function startBredGreet(){
   bredGreeted = true;
   // reuniting with Bred earns the Garden page's keepsake sticker (quietly —
   // no toast mid-cutscene; the whole ending IS the "met Bred" moment)
-  metFriends.add('bred');
+  metFriends.add('bred'); saveProgress();
   if (journalPanelEl.classList.contains('show')) renderJournalPage();
   her.userData.moving = false;
   const g = bodies[GARDEN_I];
@@ -6691,7 +6692,7 @@ function startBredCutscene(){
   if (bredG.parent !== scene) scene.attach(bredG);
   her.userData.moving = false;
   bredGreeted = true;                 // consume the endgame greet trigger (this IS the reunion now)
-  metFriends.add('bred');             // reaching Bred earns the Garden keepsake sticker
+  metFriends.add('bred'); saveProgress();   // reaching Bred earns the Garden keepsake sticker
   if (journalPanelEl.classList.contains('show')) renderJournalPage();
   const up = herUp(new THREE.Vector3());
   const fwd = herFwd(new THREE.Vector3());     // Beanie faces this way; Bred stands far along it, facing back
@@ -7231,6 +7232,7 @@ function arrive(bi){
   for (let i = 0; i < 9; i++)
     spawnEphemeral(new THREE.Mesh(sparkGeo, sparkMat), her.position,
       randDir().multiplyScalar(2.5).addScaledVector(herUp(V()), 2), 0.8, 4);
+  saveProgress();
 }
 
 /* ---------- generic NPC dialogue ----------
@@ -7733,9 +7735,10 @@ function updateTheEnd(dt){
 addEventListener('keydown', (e) => {
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   keys[e.key] = true;
+  if ((e.key === 'n' || e.key === 'N') && state === 'intro' && hasResume){ beginFromTitle(true); return; }
   if ((e.key === '1' || e.key === '2') && state === 'talk' && chooseDialogByKey(+e.key - 1)) return;
   if (e.key === ' ' || e.key === 'Enter'){
-    if (state === 'intro') startJourney();
+    if (state === 'intro') beginFromTitle(false);
     else if (state === 'talk'){ if (!chooseDialogByKey(0)) advanceDialog(); }
     else if (state === 'landing') finalizeLanding();
     else if (state === 'walk'){
@@ -7782,6 +7785,10 @@ addEventListener('keydown', (e) => {
   }
 });
 function qaWarp(i){
+  // A number-key warp skips missions, so progress after one is not the
+  // player's own: stop saving for the rest of this session. Resume reuses this
+  // same landing path with `resuming` set.
+  if (!resuming) saveSuspended = true;
   if (state === 'intro') startJourney();                // reveal HUD / start audio first
   // A number shortcut is an immediate QA reset, so no dialogue UI or choice
   // card may survive into the destination world's landing sequence.
@@ -7813,7 +7820,7 @@ function qaWarp(i){
   const faceTo = b.chainNext != null ? bodies[b.chainNext].center : b.center.clone().add(arbitraryPerp(n));
   orientation.copy(quatFromBasis(n, tangentToward(p, n, faceTo)));
   startLandingSequence(i);
-  landing.autoContinue = true;
+  landing.autoContinue = !resuming;
 }
 
 function resetEmeraldMeadowForQA(){
@@ -8441,7 +8448,7 @@ function dismissChicagoMessenger(){
 }
 
 addEventListener('click', () => {
-  if (state === 'intro') startJourney();
+  if (state === 'intro') beginFromTitle(false);
   else if (state === 'landing') finalizeLanding();
 });
 function startJourney(){
@@ -8805,8 +8812,8 @@ function renderScrapbookCollage(collage, items, page, seed){
     }
   });
 }
-// In-memory only, on purpose - the journal is meant to reset to empty on
-// every reload/restart, not persist across sessions.
+// Collected stickers. Saved with the rest of her progress (see save & resume);
+// "N to start over" on the title screen clears it.
 let metFriends = new Set();
 let journalPageIndex = 0;
 // Shared by meetFriend() (NPCs - gets its own toast, see below) and item
@@ -8817,6 +8824,7 @@ function earnSticker(key){
   if (!STICKER_FILES[key] || metFriends.has(key)) return false;   // only the first time earns the sticker
   metFriends.add(key);
   if (journalPanelEl.classList.contains('show')) renderJournalPage();
+  saveProgress();
   return true;
 }
 function meetFriend(key){
@@ -9026,6 +9034,59 @@ document.getElementById('journalBook').addEventListener('click', (e) => {
 });
 journalZoomCloseEl.addEventListener('click', () => journalZoomEl.classList.remove('show'));
 journalZoomEl.addEventListener('click', (e) => { if (e.target === journalZoomEl) journalZoomEl.classList.remove('show'); });
+
+/* ---------- save & resume ----------
+   A gift opened once should survive a closed tab. Saved: the world she has
+   reached, her stickers, and which worlds she has visited and discovered.
+   Written on every world arrival, every new sticker, and when the page is
+   hidden or closed. Resuming lands her at the START of the saved world through
+   the normal landing sequence, with every earlier mission done. Progress inside
+   a world (3 of 5 books) is deliberately not saved, so a world's props and its
+   quest state can never disagree.
+   Never saved: automated/QA sessions (?qa=..., navigator.webdriver), and the
+   rest of any session where a number-key warp was used, so testing on her
+   laptop cannot overwrite her real progress. */
+const SAVE_KEY = 'beanie-bred-save-v1';
+const SAVE_DISABLED = QA_AUDIO_MUTED;
+let saveSuspended = false;
+let resuming = false;
+function loadProgress(){
+  try {
+    const sv = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (sv && sv.v === 1 && Number.isInteger(sv.world) && sv.world >= 0 && sv.world < WORLD_DEFS.length) return sv;
+  } catch (err) {}
+  return null;
+}
+function saveProgress(){
+  if (SAVE_DISABLED || saveSuspended || resuming || state === 'intro') return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v:1, world:curI, stickers:[...metFriends],
+      visited:visitedWorlds.flatMap((seen, i) => seen ? [i] : []),
+      discovered:[...discoveredWorlds], savedAt:Date.now() }));
+  } catch (err) {}                                  // private mode / storage full: play on unsaved
+}
+function clearProgress(){ try { localStorage.removeItem(SAVE_KEY); } catch (err) {} }
+const savedProgress = SAVE_DISABLED ? null : loadProgress();
+const hasResume = !!savedProgress && (savedProgress.world > 0 || (savedProgress.stickers || []).length > 0);
+if (hasResume){
+  document.getElementById('pressSpace').innerHTML =
+    'press SPACE to continue<span id="startOver">or press N to start over</span>';
+}
+function beginFromTitle(fresh){
+  if (state !== 'intro') return;
+  if (!hasResume || fresh){ if (fresh) clearProgress(); startJourney(); return; }
+  const sv = savedProgress;
+  for (const k of sv.stickers || []) if (STICKER_FILES[k]) metFriends.add(k);
+  for (const i of sv.visited || []) if (i >= 0 && i < visitedWorlds.length) visitedWorlds[i] = true;
+  for (const i of sv.discovered || []) discoveredWorlds.add(i);
+  // Chicago's only mission is the letter, so a Chicago save replays it.
+  if (sv.world === 0){ startJourney(); return; }
+  resuming = true;
+  try { qaWarp(sv.world); } finally { resuming = false; }
+}
+addEventListener('pagehide', saveProgress);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
 
 /* ---------- shooting stars ---------- */
 let shootT = 5;
