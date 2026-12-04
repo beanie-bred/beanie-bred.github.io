@@ -27,9 +27,6 @@
   #introLogo{width:clamp(280px,42vw,520px);max-width:88vw;height:auto;
     filter:drop-shadow(0 6px 30px rgba(0,0,0,.35)) drop-shadow(0 0 60px rgba(150,180,255,.25));
     animation:logoFloat 4.2s ease-in-out infinite}
-  #gameSubtitle{margin-top:-4px;font-family:'Comfortaa','Arial Rounded MT Bold',sans-serif;
-    font-size:clamp(21px,3.2vw,32px);font-weight:700;letter-spacing:.06em;color:#fff1f6;
-    text-shadow:0 3px 14px rgba(92,52,105,.62),0 0 24px rgba(255,172,210,.45)}
   @keyframes logoFloat{50%{transform:translateY(-10px)}}
   #pressSpace{margin-top:2.4vh;font-size:clamp(22px,4.2vw,34px);font-weight:700;color:#fff6e6;
     letter-spacing:1.5px;animation:pulseTxt 1.6s ease-in-out infinite}
@@ -482,15 +479,42 @@
   .fheart{position:absolute;bottom:-50px;font-size:22px;opacity:.85;pointer-events:none;
     animation:rise linear forwards}
   @keyframes rise{to{transform:translateY(-115vh) rotate(300deg);opacity:0}}
-  #fallback{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
-    text-align:center;padding:30px;background:#20304f;font-size:16px;line-height:1.7}
+  #fallback{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;padding:30px;background:#20304f;font-size:16px;line-height:1.7}
+  #fallback b{font-size:20px;display:block;margin-bottom:14px}
+  #fallback ol{text-align:left;max-width:540px;margin:14px auto 0;padding-left:22px;opacity:.9}
+  #fallback li{margin:7px 0}
+  #fallback .tiny{margin-top:18px;font-size:13px;opacity:.55}
 </style>
+<script>
+/* Shown instead of a blank screen whenever the game cannot start: a failed
+   module or asset load, a thrown error during setup, or no WebGL at all. Must
+   be a classic (non-module) script in <head> so it is already listening before
+   the module below is fetched and evaluated. */
+window.__fatal = function(title, steps){
+  if (document.getElementById('fallback')) return;
+  var d = document.createElement('div'); d.id = 'fallback';
+  d.innerHTML = '<b>' + title + '</b>' +
+    (steps ? '<ol><li>' + steps.join('</li><li>') + '</li></ol>' : '') +
+    '<div class="tiny">Beanie &amp; Bred World</div>';
+  (document.body || document.documentElement).appendChild(d);
+};
+window.addEventListener('error', function(e){
+  // Capture phase catches failed script/module fetches too, which otherwise
+  // leave the page silently empty with nothing on screen to act on.
+  if (window.__started) return;
+  window.__fatal('This little universe did not load 🥺', [
+    'Refresh the page (Cmd-Shift-R, or Ctrl-Shift-R on Windows). Most of the time that is it.',
+    'On office, school or hotel Wi-Fi, try a phone hotspot instead.',
+    'Still stuck? Send Bred this line: ' + (e && e.message ? e.message : 'load error')
+  ]);
+}, true);
+</script>
 </head>
 <body>
 
 <div id="intro">
   <img id="introLogo" src="./logo.png" alt="Beanie &amp; Bred World 🐰🍞🌎🩷"/>
-  <div id="gameSubtitle">World 🐰🍞🌎🩷</div>
   <div id="pressSpace">press SPACE to start</div>
 </div>
 
@@ -572,8 +596,8 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
 } }
 </script>
 
@@ -589,7 +613,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 // the procedural geometry factories below. Models are Draco-compressed .glb
 // exports from game-assets/ - see Documentation/ART_BIBLE.md for the pipeline.
 const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/');
+dracoLoader.setDecoderPath('./vendor/three/addons/libs/draco/gltf/');
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
 function loadModel(url){
@@ -625,14 +649,31 @@ document.getElementById('cardTitle').textContent = `Happy Birthday, ${CONFIG.her
 document.getElementById('cardSig').textContent = `${CONFIG.yourName}`;
 
 /* ---------- renderer / scene ---------- */
-let renderer;
-try{ renderer = new THREE.WebGLRenderer({ antialias:true }); }
-catch(err){
-  const d = document.createElement('div'); d.id = 'fallback';
-  d.innerHTML = 'This little universe needs WebGL 🥺<br/>Please open it in Chrome or Safari on a computer.';
-  document.body.appendChild(d);
-  throw err;
+let renderer, rendererErr;
+// Antialiasing and a discrete GPU are nice-to-haves. A machine with graphics
+// acceleration switched off, an old integrated chip, or too many live WebGL
+// tabs refuses the first option set and often grants the second, so never let
+// the fancy request be the only one tried.
+for (const opts of [{ antialias:true },
+                    { antialias:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:false }]){
+  try { renderer = new THREE.WebGLRenderer(opts); break; }
+  catch(err){ rendererErr = err; }
 }
+if (!renderer){
+  window.__fatal('This little universe needs WebGL 🥺', [
+    'Chrome: Settings → System → switch on "Use graphics acceleration when available", then quit and reopen Chrome.',
+    'Safari and Edge work too, with no setup.',
+    'If it is a locked-down work laptop, open the link on a personal computer or phone.'
+  ]);
+  throw rendererErr;
+}
+window.__started = true;
+// A GPU reset (laptop waking from sleep, driver hiccup, too many tabs) kills the
+// canvas silently; say so instead of leaving a frozen picture on screen.
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  window.__fatal('The graphics card took a nap 😴', ['Refresh the page to wake it back up.']);
+});
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2177,6 +2218,171 @@ function school(group, makeOne, count, radius, speed, spread, scale){
 }
 
 /* ═══════════════ WORLD BUILDERS ═══════════════ */
+/* ---------- Binny's Beverage Depot signage ----------
+   Drawn to match the real River North store: a deep-red panel, the "Binny's"
+   wordmark in chunky white with the Y drawn as a martini glass, three bubbles
+   rising off the glass's rim, and "BEVERAGE DEPOT" letterspaced underneath.
+   Canvas (rather than geometry) because the wordmark is the whole point of
+   the landmark - it has to be legible from the low, close Chicago camera. */
+// Deliberately darker than the real swatch: Chicago's hemisphere fill is very
+// bright, so a true #a81824 renders as coral once lit.
+const BINNYS_RED = '#7e0f19';
+function drawBinnysWordmark(c2, cx, baseY, scale, withTagline){
+  // "Binn" + martini-glass Y + "'s" - the glass replaces the letter so the
+  // bubbles read as coming out of the drink, exactly like the real sign.
+  const S = scale;
+  c2.fillStyle = '#ffffff';
+  c2.strokeStyle = '#ffffff';
+  c2.textBaseline = 'alphabetic';
+  c2.textAlign = 'left';
+  // Humanist sans, not a condensed/black face - the real wordmark is closer to
+  // Frutiger: round bowls, open counters, medium weight.
+  const CAP = 150*S;
+  const f = (px, wgt=600) => `${wgt} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  c2.font = f(CAP);
+  const wBinn = c2.measureText('Binn').width;
+  // The Y IS the martini glass: a wide shallow bowl whose right arm keeps
+  // going up past the rim (that ascending arm is what makes it read as a Y),
+  // over a thin stem and a flat foot.
+  const glassW = CAP*0.94, armUp = CAP*0.40;
+  c2.font = f(CAP*0.62);
+  const wApos = c2.measureText("'s").width;
+  const total = wBinn + glassW + wApos + CAP*0.02;
+  let x = cx - total/2;
+  c2.font = f(CAP);
+  c2.fillText('Binn', x, baseY);
+  x += wBinn;
+  const gx = x + glassW/2;
+  const rim = baseY - CAP*0.70;            // rim sits at cap height
+  const bowlDrop = CAP*0.42;               // how deep the V goes
+  c2.lineCap = 'butt'; c2.lineJoin = 'miter';
+  c2.lineWidth = CAP*0.09;
+  c2.beginPath();                          // left arm down to the point
+  c2.moveTo(gx - glassW*0.5, rim);
+  c2.lineTo(gx, rim + bowlDrop);
+  c2.lineTo(gx + glassW*0.5, rim - armUp); // right arm overshoots: the Y
+  c2.stroke();
+  c2.fillRect(gx - CAP*0.035, rim + bowlDrop - CAP*0.02, CAP*0.07, baseY - (rim + bowlDrop) + CAP*0.02);
+  c2.fillRect(gx - glassW*0.30, baseY - CAP*0.055, glassW*0.60, CAP*0.055);   // foot
+  // fizz: a loose diagonal cluster rising off the rim, varied sizes
+  for (const [bx, by, br] of [[0.02,-0.10,0.070],[0.26,-0.22,0.050],[-0.12,-0.26,0.040],
+                              [0.20,-0.40,0.058],[0.40,-0.36,0.032],[0.04,-0.50,0.030],
+                              [0.30,-0.58,0.026],[0.14,-0.68,0.020]]){
+    c2.beginPath();
+    c2.arc(gx + bx*glassW, rim + by*CAP, br*CAP, 0, 6.2832);
+    c2.fill();
+  }
+  x = gx + glassW*0.5 + CAP*0.02;
+  c2.font = f(CAP*0.62);
+  c2.fillText("'s", x, baseY);
+  if (withTagline){
+    // thin, wide-tracked caps, left-aligned under the B (as on the real sign)
+    c2.font = f(CAP*0.235, 400);
+    const label = 'BEVERAGE DEPOT', sp = CAP*0.075;
+    let lx = cx - total/2;
+    for (const ch of label){ c2.fillText(ch, lx, baseY + CAP*0.30); lx += c2.measureText(ch).width + sp; }
+  }
+}
+function binnysPanelTexture(){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f2f0ea'; x.fillRect(0,0,1024,512);           // white sign frame
+  x.fillStyle = BINNYS_RED; x.fillRect(22,22,980,468);
+  drawBinnysWordmark(x, 512, 330, 1.05, true);
+  return new THREE.CanvasTexture(c);
+}
+function binnysBottleTexture(){
+  // The pylon bottle. The canvas wraps the whole circumference, so the
+  // wordmark is drawn THREE times around it - one copy always faces you, from
+  // any angle she can walk to. Drawn rotated in-canvas (rather than rotating
+  // the texture) so the mark keeps its aspect ratio instead of smearing.
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#6d0c15'; x.fillRect(0, 0, 1024, 512);   // darker than the panel: it lights hotter
+  for (const cx of [1024/6, 1024/2, 1024*5/6]){
+    x.save();
+    x.translate(cx, 256);
+    x.rotate(Math.PI/2);           // wordmark reads down the bottle's length
+    drawBinnysWordmark(x, 0, 40, 0.6, false);
+    x.restore();
+  }
+  return new THREE.CanvasTexture(c);
+}
+function binnysArrowTexture(){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f4f2ec'; x.fillRect(0,0,512,128);
+  x.fillStyle = '#1c1c22';
+  x.beginPath(); x.moveTo(28,64); x.lineTo(86,30); x.lineTo(86,98); x.closePath(); x.fill();
+  x.font = '700 54px Oswald, "Arial Black", sans-serif';
+  x.textBaseline = 'middle';
+  x.fillText('BEVERAGE DEPOT', 104, 68);
+  return new THREE.CanvasTexture(c);
+}
+// Hangs the two real River North signs - the wall-mounted box sign and the
+// tilting-bottle pylon - on an EXISTING skyline block (`b`, a w x hh x w box
+// whose front face is +Z). No extra building; the block just becomes Binny's.
+function addBinnysSignage(b, w, hh){
+  // Low emissive on purpose: emissiveMap ADDS the map's own colours on top of
+  // the lit surface, and anything above ~0.3 turns the deep red into washed-
+  // out pink and eats the white lettering.
+  const glow = (tex) => new THREE.MeshStandardMaterial({ map:tex, roughness:0.75, metalness:0,
+    emissiveMap:tex, emissive:0xffffff, emissiveIntensity:0.22 });
+  // ---- box sign, cantilevered off the front wall ----
+  const pw = w*1.25, ph = pw*0.5;
+  const panelFront = glow(binnysPanelTexture()), panelBack = glow(binnysPanelTexture());
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.08),
+    [mat(0xf2f0ea), mat(0xf2f0ea), mat(0xf2f0ea), mat(0xf2f0ea), panelFront, panelBack]);
+  const panelY = Math.min(hh - ph*0.6, hh*0.66);
+  panel.position.set(0, panelY, w/2 + 0.3); b.add(panel);
+  for (const s of [-1, 1]){          // support rods back to the wall
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 6), mat(0x2a2a32));
+    rod.position.set(s*pw*0.38, panelY + ph*0.35, w/2 + 0.16);
+    rod.rotation.x = Math.PI/2 - 0.55; b.add(rod);
+  }
+  // ---- tilting-bottle pylon on the sidewalk beside it ----
+  const k = pw/3.0;                  // scale everything off the panel size
+  const pylon = new THREE.Group();
+  pylon.position.set(-(w/2 + 0.5*k), 0, w/2 + 0.3); b.add(pylon);
+  const poleH = hh*0.8 + 1.4*k;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06*k, 0.075*k, poleH, 8), mat(0x1e1e26));
+  pole.position.y = poleH/2; pylon.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42*k, 0.045*k, 0.045*k), mat(0x1e1e26));
+  arm.position.set(0.21*k, poleH - 0.32*k, 0); pylon.add(arm);
+  const bottle = new THREE.Group();
+  bottle.position.set(0.32*k, poleH - 0.72*k, 0);
+  bottle.rotation.z = -0.42;         // the signature tilt
+  bottle.scale.setScalar(k);
+  pylon.add(bottle);
+  const bodyTex = binnysBottleTexture();
+  const bodyM = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.25, 20, 1, true),
+    new THREE.MeshStandardMaterial({ map:bodyTex, roughness:0.55, metalness:0.05,
+      emissiveMap:bodyTex, emissive:0xffffff, emissiveIntensity:0.14, side:THREE.DoubleSide }));
+  bottle.add(bodyM);
+  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.26, 0.3, 20),
+    mat(0x8e121d, { emissive:0x4a080f, emissiveIntensity:0.3 }));
+  shoulder.position.y = 0.775; bottle.add(shoulder);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.34, 14),
+    mat(0x8e121d, { emissive:0x4a080f, emissiveIntensity:0.3 }));
+  neck.position.y = 1.09; bottle.add(neck);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.16, 14),
+    mat(0xd8c07a, { roughness:0.4, metalness:0.5 }));
+  cap.position.y = 1.32; bottle.add(cap);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.245, 0.08, 20), mat(0x7e0f19));
+  base.position.y = -0.66; bottle.add(base);
+  // small "◀ BEVERAGE DEPOT" blade under the bottle
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(1.0*k, 0.25*k, 0.04*k),
+    [mat(0xe8e6de), mat(0xe8e6de), mat(0xe8e6de), mat(0xe8e6de),
+     glow(binnysArrowTexture()), glow(binnysArrowTexture())]);
+  blade.position.set(0.42*k, poleH - 1.75*k, 0); pylon.add(blade);
+  // sign lights breathing, so the landmark stays alive at Chicago's night tone
+  animators.push((t) => {
+    const p = 0.22 + 0.05*Math.sin(t*1.6);
+    panelFront.emissiveIntensity = panelBack.emissiveIntensity = p;
+    bodyM.material.emissiveIntensity = p*0.62;
+  });
+}
+
 function buildChicago(g, R){
   const topN = V().set(0, 1, 0);
   const colliders = [];
@@ -2246,14 +2452,27 @@ function buildChicago(g, R){
   // initialized). Keeps the random skyline blocks from ever landing in her
   // fixed spot and reading as her body merging into a building.
   const beanieSpotN = V().set(0.48, 0.86, 0.18).normalize();
+  // One of the skyline blocks is the Binny's store (fixed index + fixed spot
+  // so the landmark is always in the same place, near enough to her spawn to
+  // be the first thing she can walk to).
+  const BINNYS_I = 0;
+  // Sits IN the skyline cluster (~28° off the tower) rather than out on its
+  // own edge of the planet, but still ~50° clear of her spawn spot.
+  const binnysN = V().set(-0.35, 0.88, 0.30).normalize();
   // gray blocky skyline
   for (let i = 0; i < 9; i++){
     let n;
     for (let tries = 0; tries < 20; tries++){
       n = dirNear(topN, 0.5 + Math.random()*0.4);
-      if (n.dot(beanieSpotN) < 0.8) break;   // ~37° clearance from her spot
+      // ~37° clearance from her spot, and clear of the Binny's block, whose
+      // signage hangs out further than a plain box's footprint.
+      if (n.dot(beanieSpotN) < 0.8 && n.dot(binnysN) < 0.72) break;
     }
-    const w = 0.7 + Math.random()*0.8, hh = 1.1 + Math.random()*1.8;
+    if (i === BINNYS_I) n = binnysN.clone();
+    // Binny's is a fixed, tall block - it's a landmark, so it can't roll a
+    // 1.1-high stub and end up dwarfed by its own pylon.
+    const w = i === BINNYS_I ? 1.3 : 0.7 + Math.random()*0.8;
+    const hh = i === BINNYS_I ? 3.4 : 1.1 + Math.random()*1.8;
     const b = new THREE.Group();
     const box = new THREE.Mesh(new THREE.BoxGeometry(w, hh, w),
       mat([0x8a8aa0, 0x9696ac, 0x7e7e94, 0xa2a2b8][i%4], { roughness:0.7 }));
@@ -2262,7 +2481,19 @@ function buildChicago(g, R){
       mat(0xc4ccdd, { emissive:0x8a94ac, emissiveIntensity:0.3 }));
     win.position.set(0, hh/2, w/2 + 0.011); b.add(win);
     b.rotation.y = Math.random()*Math.PI;
+    if (i === BINNYS_I) addBinnysSignage(b, w, hh);
     placeOn(g, b, n, R);
+    if (i === BINNYS_I){
+      // placeOn's orientToNormal overwrites rotation.y, so aim the signed
+      // face at her spawn spot AFTER placing: turn the block about its own
+      // up-axis until local +Z (the face carrying the signs) points that way.
+      const pos = V().copy(n).multiplyScalar(R);
+      const want = tangentToward(pos, n, V().copy(beanieSpotN).multiplyScalar(R));
+      const have = V().set(0, 0, 1).applyQuaternion(b.quaternion);
+      const sign = Math.sign(V().crossVectors(have, want).dot(n)) || 1;
+      b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(
+        n, sign*have.angleTo(want)));
+    }
     addCollider(colliders, n, w*0.6, R);
   }
   // gloomy little clouds - a real cumulus cluster (puffs scattered in a
@@ -7139,7 +7370,7 @@ function qaWarp(i){
   if (landing){ planetTitleEl.classList.remove('show'); landing = null; }
   // A number key can be pressed while an arrow is still held. Do not carry
   // stale movement state across the teleport/cutscene boundary.
-  for (const key of Object.keys(keys)) keys[key] = false;
+  clearHeldKeys();
   bodies.forEach((b) => {
     b.missionDone = b.worldIndex < i;                   // only worlds before the destination are skipped
   });
@@ -7188,7 +7419,23 @@ function resetEmeraldMeadowForQA(){
   wr.cuke.visible = false;
   refreshBbakGuide(); refreshFoodPocket();
 }
-addEventListener('keyup', (e) => { keys[e.key] = false; });
+addEventListener('keyup', (e) => {
+  keys[e.key] = false;
+  // macOS never delivers keyup for ordinary keys while Command is held, so by
+  // the time Command itself comes up, anything pressed during it is still
+  // latched. Wipe the board rather than trust those individual events.
+  if (e.key === 'Meta') clearHeldKeys();
+});
+
+// A key is only ever un-pressed by its own keyup, so ANY path that eats that
+// event - switching tabs or apps, clicking outside the window, a system dialog
+// stealing focus mid-step - leaves that direction held down forever and she
+// walks off on her own with nobody touching the keyboard. Every one of those
+// paths fires one of the events below, so clear the whole set there.
+function clearHeldKeys(){ for (const k of Object.keys(keys)) keys[k] = false; }
+addEventListener('blur', clearHeldKeys);
+addEventListener('pagehide', clearHeldKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldKeys(); });
 
 // The control-legend chip (#hint) used to be shown once at game start and
 // never hidden again, so it sat on screen through every conversation and
@@ -8474,6 +8721,10 @@ window.__world = {
     return this.bredWaveDebug ? this.bredWaveDebug() : 'stepped';
   },
   get visited(){ return [...visitedWorlds]; },
+  // Which movement keys the game currently believes are held down. A key that
+  // is still listed here while nobody is touching the keyboard is the "she
+  // walks off on her own" bug - see clearHeldKeys().
+  heldKeys(){ return Object.keys(keys).filter((k) => keys[k]); },
   get target(){ return target ? (discoveredWorlds.has(target.worldIndex) ? target.name : '???') : null; },
   pos(){ return her.position.toArray().map(v => +v.toFixed(2)); },
   lookAt(x, y, z){                  // point the raw camera at a world position (debug only)
