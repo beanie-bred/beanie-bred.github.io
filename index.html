@@ -2797,11 +2797,25 @@ function buildBooks(g, R){
     'Knits for Cold Cities', 'Pigeons: A Love Story', 'The Deep Blue: a Whale Tale',
     'A Field Guide to Cucumbers', 'Percy the Brave',
   ];
+  // Rachel's actual books. These covers live in books/ (restored from commit
+  // 5033f8a, which had never reached the branch the game is built from, which
+  // is why these were five invented titles on flat colour instead).
+  const GIFT_COVERS = ['books/giver.jpg', 'books/odyssey.jpg', 'books/dorian.jpg',
+                       'books/thinking.png', 'books/tidy.jpg'];
+  const coverLoader = new THREE.TextureLoader();
   const giftBooks = [];
   for (let i = 0; i < 5; i++){
     const holder = new THREE.Group();
     const bk = makeBook(2.4);   // big, obvious
-    bk.children[0].material = mat(GIFT_COLORS[i], { roughness:0.5, emissive:GIFT_COLORS[i], emissiveIntensity:0.75 });
+    // The cover art goes on the two big faces of the book (BoxGeometry order is
+    // +x,-x,+y,-y,+z,-z and the book is wide and flat, so +y/-y are the covers);
+    // the edges stay the book's own colour so the page block still reads.
+    const coverTex = coverLoader.load(GIFT_COVERS[i % GIFT_COVERS.length]);
+    coverTex.colorSpace = THREE.SRGBColorSpace;
+    const edgeMat = () => mat(GIFT_COLORS[i], { roughness:0.5, emissive:GIFT_COLORS[i], emissiveIntensity:0 });
+    const faceMat = () => mat(0xffffff, { map:coverTex, roughness:0.55, emissive:0xffffff,
+      emissiveMap:coverTex, emissiveIntensity:0 });
+    bk.children[0].material = [edgeMat(), edgeMat(), faceMat(), faceMat(), edgeMat(), edgeMat()];
     bk.position.y = 1.4;        // lift the book up off the ground so it stands out
     holder.add(bk);
     // glowing halo around the book
@@ -2832,7 +2846,7 @@ function buildBooks(g, R){
     while (n.angleTo(landN) < LAND_CLEAR/R);
     placeOn(g, holder, n, R, 0.1);
     const ph = i*1.3;
-    const bkMat = bk.children[0].material;
+    const bkMats = [].concat(bk.children[0].material);
     animators.push((t) => {
       if (!holder.visible) return;
       bk.rotation.y = t*0.9 + ph;
@@ -2842,7 +2856,7 @@ function buildBooks(g, R){
       // to look for them.
       const missionActive = booksQuest.phase >= 1;
       beacon.visible = halo.visible = beam.visible = missionActive;
-      bkMat.emissiveIntensity = missionActive ? 0.75 : 0;
+      for (const m of bkMats) m.emissiveIntensity = missionActive ? 0.55 : 0;
       if (missionActive){
         beacon.rotation.y = t*1.6; beacon.position.y = 3.4 + 0.25*Math.sin(t*2 + ph);
         halo.material.opacity = 0.16 + 0.09*Math.sin(t*2 + ph);
@@ -2854,7 +2868,6 @@ function buildBooks(g, R){
     // so without an explicit default the beacons were already lit the first
     // time she set foot on Main Stacks. (qa/sim.js catches exactly this.)
     beacon.visible = halo.visible = beam.visible = false;
-    bk.children[0].material.emissiveIntensity = 0;
     giftBooks.push({ holder, beacon, halo, beam, dir: n.clone(), taken:false, color: GIFT_COLORS[i], title: GIFT_TITLES[i], idx:i });
   }
   return { chippy, chippyN, giftBooks, colliders,
@@ -4117,8 +4130,20 @@ WORLD_DEFS.forEach((def, wi) => addBody({ ...def, isWorld:true, worldIndex:wi })
 
    It only ever re-shows what IT hid, so a collected book or a dismissed NPC
    stays hidden - the same contract restoreObstacles() uses. */
+// Declared up here, not beside enterConversationStage() further down: the LOD
+// below reads it during module initialisation, and a `let` further down the
+// file is still in its temporal dead zone at that point, which took the whole
+// module out with a ReferenceError.
+let conversationStage = null;
 let lodExtraWorld = null;          // destination stays detailed mid-leap
+let lodPending = false;
 function applyWorldLOD(){
+  // enterConversationStage() hides this world's objects and keeps its OWN
+  // restore list. If the LOD also hid/restored them in that window the two
+  // lists would disagree and objects could be stranded invisible - a planet
+  // with nothing on it. Defer instead; exitConversationStage() re-runs this.
+  if (conversationStage){ lodPending = true; return; }
+  lodPending = false;
   bodies.forEach((b, i) => {
     if (!b.isWorld) return;
     const show = (i === curI) || (i === lodExtraWorld);
@@ -5630,7 +5655,6 @@ function followCam(dt, pos, up, fwd, dist, snap=false, heightMul=1){
 // matches the messenger landing camera's side of the character line, so that
 // first handoff is a gentle slide rather than a POV flip.
 const CONVO_BEANIE_LEFT = -1;
-let conversationStage = null;
 function enterConversationStage(npcObj, extraVisible=[]){
   if (conversationStage || !npcObj || !npcObj.isObject3D) return;
   const b = bodies[curI], up = herUp(new THREE.Vector3());
@@ -5689,6 +5713,7 @@ function exitConversationStage(){
     s.npcObj.quaternion.copy(s.npcQuaternion);
   }
   conversationStage = null;
+  if (lodPending) applyWorldLOD();   // a world switch happened mid-conversation
 }
 function dialogueVisualObject(obj, beanieFocus){
   if (beanieFocus) return ((curI === GARDEN_I && herSummerGroup) ? herSummerGroup : herWinterGroup) || her;
@@ -5766,7 +5791,7 @@ function updateTalkCam(dt){
   // stack he is perched on being sliced by the staged floor.
   const closeDistance = beanieFocus
     ? Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6))
-    : Math.max(2.3, Math.min(6, subjectHeight*1.25 + 0.95));
+    : Math.max(1.7, Math.min(4.5, subjectHeight*0.95 + 0.7));
   // Rescale camFill for this frame's actual shooting distance - see the
   // constants' comment above. Small subjects (pigeons) sit at the 1.9 floor,
   // furthest from camFill's tuned range, so they're what gets hit hardest
@@ -5823,14 +5848,25 @@ function updateTalkCam(dt){
     dialog.npcObj.rotateZ(Math.sin(dialog.birdSwayT*2.15)*0.032);
   }
 
-  // Shot/reverse-shot, the way Genshin cuts a conversation: ease in once when
-  // the conversation opens, then CUT on each change of speaker instead of
-  // flying the camera across the gap again on every line. Re-dollying every
-  // line is what made each line feel like it started with a zoom.
-  if (dialog._lastFocus === undefined){ camPos.copy(goal); }        // opening shot
-  else if (dialog._lastFocus !== beanieFocus){ camPos.copy(goal); } // cut to the new speaker
-  else camPos.lerp(goal, 1 - Math.exp(-3.25*dt));                   // settle within a shot
+  /* Shot/reverse-shot, the way Genshin cuts a conversation.
+
+     The camera dollies in ONCE, when the conversation opens. After that the
+     shot for each speaker is computed at the moment the speaker changes and
+     then HELD exactly where it is - no per-frame easing toward a goal that
+     drifts as the characters sway, which is what still read as a little
+     zoom-in on every single line. Changing speaker is a hard cut to the other
+     side's held shot. */
+  const focusChanged = dialog._lastFocus !== beanieFocus;
+  if (focusChanged || !dialog._shot) dialog._shot = { goal: goal.clone(), look: look.clone() };
   dialog._lastFocus = beanieFocus;
+  const shot = dialog._shot;
+  if (!dialog._introDone){
+    camPos.lerp(shot.goal, 1 - Math.exp(-3.25*dt));
+    if (camPos.distanceTo(shot.goal) < 0.06) dialog._introDone = true;
+  } else {
+    camPos.copy(shot.goal);          // held; a speaker change already recomputed it
+  }
+  look.copy(shot.look);
   camUp.lerp(up, 1 - Math.exp(-2.8*dt)).normalize();
   camera.position.copy(camPos);
   camera.up.copy(camUp);
@@ -8927,6 +8963,9 @@ window.__world = {
   // is still listed here while nobody is touching the keyboard is the "she
   // walks off on her own" bug - see clearHeldKeys().
   heldKeys(){ return Object.keys(keys).filter((k) => keys[k]); },
+  lodState(){ return { curI, lodExtraWorld, bodies: bodies.filter(b=>b.isWorld).map((b,i)=>({
+    i, name:b.name, shown:b._lodShown, hidden:(b._lodHidden||[]).length,
+    visibleChildren:b.group.children.filter(c=>c.visible).length, children:b.group.children.length })) }; },
   // Honest perf probe. renderer.info resets on every renderer.render() call,
   // and the scene draws through an EffectComposer (several passes per frame),
   // so a naive read reports only the last fullscreen quad. Turn auto-reset
