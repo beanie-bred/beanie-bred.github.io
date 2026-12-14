@@ -1,4 +1,5 @@
 # ROADMAP
+- [x] **Real anniversary card at the ending** (2026-12-14). The typed "Happy Birthday" card is gone. After the envelope, Justin's photographed card (`game-assets/letter/cover.jpg`, `inside.jpg`) shows closed, and clicking the cover flips it open like a book onto the handwritten spread. "close the letter" still plays THE END. Verified in the browser with zero console errors.
 - [x] **Browser QA run + performance fixes** (2026-12-04). First live run since the account move: the game boots clean and `qa/sim.js` and `qa/audit.js` found no gameplay failures, only the two known performance budgets (plus fps noise from a GPU-less machine).
       - Far-side culling never culled Groups: three.js tests layers per object and always recurses into children, so the cull layer now goes on every mesh. This is most of the Pigeon Plaza win.
       - Background pigeons: 15 meshes each down to 5 (body, head, eyes, two wings), with geometry baked per colour variant and shared materials.
