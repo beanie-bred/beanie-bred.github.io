@@ -29,3 +29,6 @@ references/character[[:space:]]designs/character[[:space:]]designs/bred/*.png -f
 references/character[[:space:]]designs/pigeon[[:space:]]designs/other-pigeons/*.png -filter -diff -merge -text
 references/character[[:space:]]designs/pigeon[[:space:]]designs/percy/*.png -filter -diff -merge -text
 references/game-references/*.png -filter -diff -merge -text
+
+# Book covers are fetched by the game at runtime, so they must never be LFS.
+books/* -filter -diff -merge -text
