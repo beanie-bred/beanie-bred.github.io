@@ -1,4 +1,12 @@
 # ROADMAP
+- [x] **Letter wave, three-way Plaza reunion, layout fixes** (2026-12-16, third batch).
+      - Bred no longer passes the letter mouth to mouth. He takes a step toward Beanie, raises the envelope in his waving hand and shakes it, then hands it to her chest.
+      - Emerald Meadow: the solid green ring now lies in the same plane as the cucumber ring it turns into.
+      - The "new page unlocked" toast sits in the bottom right corner.
+      - Doodles follows at Beanie's left heel like a dog instead of directly behind her.
+      - Percy and Doodles have a reunion conversation. All three stand in a triangle, the camera cuts to whichever bird is speaking, and Doodles has his own lines.
+      - The Garden's flowers load before its title card instead of after.
+      - Journal polaroids show the whole photo with a thin, even white border. Percent padding had been measured against the page, not the card.
 - [x] **Garden ending polish and Genshin-style dialogue shots** (2026-12-16, second batch).
       - Rachel keeps her winter outfit in the Garden (`USE_SUMMER_OUTFIT = false`; the summer model is no longer loaded). All Garden behavior is unchanged.
       - The friends' beat no longer spawns duplicate bbak, Percy and Chippy. The ones already on the couch hop in place and turn toward the couple.

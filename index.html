@@ -195,14 +195,14 @@
   /* real photos, taped in like an actual Polaroid - white card, thick
      bottom border for the caption (the filename itself, exactly as typed) */
   .jpolaroid{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot));
-    aspect-ratio:.82;background:#fff;box-sizing:border-box;padding:4% 4% 16% 4%;
+    background:#fff;box-sizing:border-box;padding:7px 7px 0 7px;   /* px: % padding is relative to the whole page, not the card */
     box-shadow:0 10px 22px rgba(0,0,0,.32),0 2px 5px rgba(0,0,0,.18)}
-  /* fill the frame (crop overflow) rather than shrink-to-fit - at collage
-     size a letterboxed photo read as a tiny image floating in a mostly-white
-     card. The zoom lightbox below switches back to `contain` so the full,
-     uncropped photo is still viewable on demand. */
-  .jpolaroid .jphoto{width:100%;height:100%;object-fit:cover;display:block;background:#fff}
-  .jpolaroid .jcaption{position:absolute;left:6%;right:6%;bottom:5%;text-align:center;
+  /* The whole photo, never cropped: the card takes the photo's own shape,
+     with an even white border and a deeper bottom strip for the caption,
+     like a real Polaroid. (It used to be a fixed-shape card that cropped or
+     shrank the photo inside it.) */
+  .jpolaroid .jphoto{width:100%;height:auto;display:block;background:#f4f1ec}
+  .jpolaroid .jcaption{position:static;padding:6px 2px 8px;text-align:center;
     font-family:'Caveat',cursive;font-weight:600;font-size:15px;line-height:1.15;color:#3a3530;
     overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .jpolaroid::before{content:'';position:absolute;top:-5%;left:50%;transform:translateX(-50%) rotate(-4deg);
@@ -252,8 +252,8 @@
   #journalZoomCard .jsticker, #journalZoomCard .jpolaroid, #journalZoomCard .jpostit{
     position:relative;left:auto;top:auto;transform:none;--rot:0deg}
   #journalZoomCard .jsticker{width:min(72vw,380px)}
-  #journalZoomCard .jpolaroid{width:min(72vw,340px)}
-  #journalZoomCard .jpolaroid .jphoto{object-fit:contain}   /* full uncropped photo, unlike the collage's cover-fill */
+  #journalZoomCard .jpolaroid{width:min(72vw,340px);padding:14px 14px 0 14px}
+  #journalZoomCard .jpolaroid .jphoto{max-height:68vh;object-fit:contain}   /* very tall photos still fit the screen */
   #journalZoomCard .jpolaroid .jcaption{font-size:19px}
   #journalZoomCard .jpostit{width:min(60vw,300px);font-size:24px;padding:14% 10%}
   /* side-by-side halves are too cramped on a narrow phone screen - stack
@@ -347,6 +347,11 @@
     background:rgba(30,32,64,.6);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);
     opacity:0;transition:opacity .6s,transform .6s;pointer-events:none;max-width:86vw}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* corner variant (journal page unlocked): bottom-right, above the music
+     credits, so it never covers the mission banner or the characters */
+  #toast.corner{top:auto;left:auto;right:18px;bottom:64px;transform:translateY(8px);
+    font-size:clamp(14px,2.2vw,17px);padding:11px 20px;max-width:min(320px,80vw);text-align:right}
+  #toast.corner.show{transform:translateY(0)}
   #toast .tag{display:block;font-size:12.5px;color:#c8d4ee;margin-top:4px;font-weight:400}
 
   /* ---------- dialogue ---------- */
@@ -3090,6 +3095,10 @@ function buildCucumber(g, R){
   const solidMat = mat(RING_DARK_GREEN, { roughness:0.6, emissive:RING_DARK_GREEN, emissiveIntensity:0.12,
     side:THREE.DoubleSide, transparent:true });   // transparent so the reveal cutscene can fade it out
   const solidDisc = new THREE.Mesh(new THREE.RingGeometry(mainInnerR, outerOuterR, 96, 1), solidMat);
+  // RingGeometry is built flat in the XY plane, but the cucumbers below are
+  // laid out in the XZ plane, so the solid ring stood a quarter turn off the
+  // cucumber ring it turns into. Lay it into the same plane.
+  solidDisc.rotation.x = -Math.PI/2;
   solidRing.add(solidDisc);
   g.add(solidRing);
   let solidSpinScale = 1;
@@ -4881,13 +4890,22 @@ const PERCY_GIVEUP = [
   `The last time I saw him… goodness, it was AGES ago. Around 1690, maybe?`,
   `…and his name, it started with a "D". Does that help, Rachel?` ];
 const PERCY_NUDGE_DOODLES = [ `A name starting with "D"… from way back in 1690… go find him, Rachel! I'll wait here.` ];
+// Percy and Doodles finally reunited, a three-way conversation: the two birds
+// take turns (each gets his own close-up, see opts.speakerObjs in startDialog)
+// and Rachel chimes in.
 const PERCY_REUNION = [
   `…Doodles? DOODLES! Oh, it's really you! 🥹`,
-  `I thought I'd lost you forever, old friend.`,
+  { speaker:DOODLES_CFG.speaker, text:`…Percy? Percy from the old fountain? You got so BIG!` },
+  `And you still waddle exactly the same. I'd know that waddle anywhere.`,
+  { speaker:DOODLES_CFG.speaker, text:`I looked for you for so long. Everyone kept saying dodos don't come back, so I stopped looking.` },
+  `I never stopped. I asked every pigeon in this plaza, every single day.`,
+  { speaker:DOODLES_CFG.speaker, text:`*sniffle* I told Rachel I missed my family. I didn't know my family was right here.` },
   { speaker:'Rachel 🐰', text:`I'm so glad I could bring you two back together.`, alt:`You found each other again. That makes every step worth it.` },
   `Rachel, you brought my family back to me. I could never thank you enough. 🤍`,
+  { speaker:DOODLES_CFG.speaker, text:`She was very patient with me, too. I am not a fast walker. 🦤` },
   { speaker:'Rachel 🐰', text:`Alright, Percy, where to next?`, alt:`I'm ready for the next adventure. Lead the way, Percy!` },
-  `Now: hop on my back and hold tight. I know EXACTLY where Bred is!` ];
+  `Now: hop on my back and hold tight. I know EXACTLY where Bred is!`,
+  { speaker:DOODLES_CFG.speaker, text:`Go! I'm not going anywhere this time. I'll be right here when you come back.` } ];
 
 const plazaQuest = { phase:'intro', step:0, decoyHolders:[], active:null, doodles:null, talkingPigeon:null };
 function tiltDir(n, angle, azimuth){
@@ -5083,6 +5101,7 @@ function talkActivePigeon(){
    Plaza's curved surface until the two of them get close enough to Percy to
    begin the reunion cinematic. */
 const DOODLES_FOLLOW_GAP = 2.75;
+const DOODLES_FOLLOW_BACK = 1.1, DOODLES_FOLLOW_SIDE = 1.7;   // left heel, slightly behind
 const DOODLES_REUNION_TRIGGER = 10.5;
 const DOODLES_APPROACH_SECONDS = 4.8;
 const DOODLES_HAPPY_SECONDS = 4.5;
@@ -5105,7 +5124,11 @@ function updateDoodlesFollow(dt){
   const b = bodies[PIGEON_I], R = b.r;
   const herUpN = herUp(new THREE.Vector3());
   const herForward = herFwd(new THREE.Vector3());
-  const desiredWorld = new THREE.Vector3().copy(her.position).addScaledVector(herForward, -DOODLES_FOLLOW_GAP);
+  // Trot at her LEFT heel, a little behind, like a dog on a walk. Straight
+  // behind her put him between her and the follow camera, covering her.
+  const herLeft = new THREE.Vector3().crossVectors(herUpN, herForward).normalize();
+  const desiredWorld = new THREE.Vector3().copy(her.position)
+    .addScaledVector(herForward, -DOODLES_FOLLOW_BACK).addScaledVector(herLeft, DOODLES_FOLLOW_SIDE);
   const desiredN = desiredWorld.sub(b.center).normalize();
   const currentN = holder.position.clone().normalize();
   const remaining = currentN.angleTo(desiredN) * R;
@@ -5120,11 +5143,14 @@ function updateDoodlesFollow(dt){
     const stepAngle = Math.min(currentN.angleTo(desiredN), followSpeed*dt/R);
     const nextN = currentN.clone().applyAxisAngle(axis, stepAngle).normalize();
     const nextWorld = new THREE.Vector3().copy(b.center).addScaledVector(nextN, R);
-    const faceBeanie = tangentToward(nextWorld, nextN, her.position);
-    setPlazaHolderPose(holder, nextN, faceBeanie);
+    // walk the way he is going (she is usually walking the same way)
+    const faceAhead = remaining > 1.2 ? tangentToward(nextWorld, nextN, new THREE.Vector3().copy(b.center).addScaledVector(desiredN, R))
+      : herForward.clone().addScaledVector(nextN, -herForward.dot(nextN)).normalize();
+    setPlazaHolderPose(holder, nextN, faceAhead);
     inner.position.y = Math.abs(Math.sin(simT*7.2))*0.14;
   } else {
     inner.position.y += (0 - inner.position.y) * Math.min(1, dt*9);
+    // standing at her heel: look up at her, the way a dog does
     const holderWorld = holder.getWorldPosition(new THREE.Vector3());
     holder.quaternion.copy(quatFromBasis(currentN, tangentToward(holderWorld, currentN, her.position)));
   }
@@ -5190,8 +5216,13 @@ function finishDoodlesReunion(){
   her.userData.moving = false;
   noticeBubbleEl.classList.remove('show');
   doodlesReunion = null;
+  // A three-way conversation: Doodles is staged beside Percy (a triangle
+  // with Beanie, on the side away from Percy's camera so he never hangs in
+  // the foreground of Percy's shots) and gets his own close-up on his lines.
   const npc = { npcPos: () => percyWorldPos(new THREE.Vector3()), speaker:'Percy 🐦',
-    npcObj:r.percy, extraVisible:[r.doodles] };
+    npcObj:r.percy, extraVisible:[r.doodles],
+    speakerObjs:{ [DOODLES_CFG.speaker]: r.doodles },
+    stageExtras:[{ obj:r.doodles, ahead:2.2, side:3.0 }] };
   startDialog(PERCY_REUNION, () => {
     plazaQuest.phase = 'done';
     bodies[PIGEON_I].missionDone = true;
@@ -5857,7 +5888,7 @@ function followCam(dt, pos, up, fwd, dist, snap=false, heightMul=1){
 // matches the messenger landing camera's side of the character line, so that
 // first handoff is a gentle slide rather than a POV flip.
 const CONVO_BEANIE_LEFT = -1;
-function enterConversationStage(npcObj, extraVisible=[]){
+function enterConversationStage(npcObj, extraVisible=[], stageExtras=[]){
   if (conversationStage || !npcObj || !npcObj.isObject3D) return;
   const b = bodies[curI], up = herUp(new THREE.Vector3());
   const originalNpcWorld = npcObj.getWorldPosition(new THREE.Vector3());
@@ -5875,8 +5906,22 @@ function enterConversationStage(npcObj, extraVisible=[]){
   });
   conversationStage = {
     floor, base, baseWasVisible:base.visible, hidden, npcObj,
-    npcParent:npcObj.parent, npcPosition:npcObj.position.clone(), npcQuaternion:npcObj.quaternion.clone()
+    npcParent:npcObj.parent, npcPosition:npcObj.position.clone(), npcQuaternion:npcObj.quaternion.clone(),
+    extras: []
   };
+  // Other characters in a group conversation stand on the same staged floor:
+  // `ahead` units toward the main NPC and `side` units to one side, so the
+  // three read as a triangle instead of one hanging low in the foreground.
+  const sideDir = new THREE.Vector3().crossVectors(up, toward).normalize();
+  for (const ex of stageExtras){
+    const o = ex.obj; if (!o || !o.parent) continue;
+    conversationStage.extras.push({ obj:o, parent:o.parent, position:o.position.clone(), quaternion:o.quaternion.clone() });
+    const w = new THREE.Vector3().copy(her.position).addScaledVector(toward, ex.ahead).addScaledVector(sideDir, ex.side);
+    o.position.copy(o.parent.worldToLocal(w.clone()));
+    const pw = o.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const npcW = new THREE.Vector3().copy(her.position).addScaledVector(toward, 4.5);
+    o.quaternion.copy(pw.multiply(quatFromBasis(up, tangentToward(w, up, npcW))));
+  }
   base.visible = false;
   // Put the NPC on Beanie's tangent plane at a comfortable profile distance.
   // This is presentation-only; its exact local transform is restored later.
@@ -5913,6 +5958,10 @@ function exitConversationStage(){
   if (s.npcObj && s.npcObj.parent === s.npcParent){
     s.npcObj.position.copy(s.npcPosition);
     s.npcObj.quaternion.copy(s.npcQuaternion);
+  }
+  for (const ex of s.extras || []){
+    if (ex.obj.parent !== ex.parent) continue;
+    ex.obj.position.copy(ex.position); ex.obj.quaternion.copy(ex.quaternion);
   }
   conversationStage = null;
   if (lodPending) applyWorldLOD();   // a world switch happened mid-conversation
@@ -5966,17 +6015,31 @@ function dialogueSubjectFrame(obj, fallbackPos, up, fallbackHeight, faceFraction
   const height = Math.max(0.65, Math.min(5.2, heightHigh - heightLow));
   return { focus:center, height };
 }
+// In a group conversation (dialog.speakerObjs) the character speaking this
+// line, if it is not the main NPC; null otherwise.
+function dialogSpeakerObj(){
+  if (!dialog || !dialog.speakerObjs) return null;
+  const o = dialog.speakerObjs[lineSpeaker(dialog.lines[dialog.idx], dialog.defaultSpeaker)];
+  return (o && o.isObject3D) ? o : null;
+}
 function updateTalkCam(dt){
-  const npc = (dialog && dialog.npcPos) ? dialog.npcPos() : null;
+  const altSpeaker = dialogSpeakerObj();
+  const npc = altSpeaker ? altSpeaker.getWorldPosition(new THREE.Vector3())
+    : (dialog && dialog.npcPos) ? dialog.npcPos() : null;
   if (!npc){ camFill.intensity = CAMFILL_BASE_INTENSITY * (3.3/CAMFILL_BASE_DIST)**2; followCam(dt, her.position, herUp(tmpV), herFwd(tmpV2), 3.3); return; }
   const up = herUp(new THREE.Vector3());
   const toNpc = tangentToward(her.position, up, npc);   // along-surface dir Beanie -> NPC
   // Never cross the conversation line: even as the speaker changes, this
   // remains the same camera-side vector, preserving Beanie-left / NPC-right.
-  const side = new THREE.Vector3().crossVectors(up, toNpc).normalize().multiplyScalar(CONVO_BEANIE_LEFT);
+  // A second speaker in a group scene stands to the side of the main NPC, so
+  // his close-up is taken from his outer side; from the usual side the main
+  // NPC stood between him and the lens.
+  const side = new THREE.Vector3().crossVectors(up, toNpc).normalize()
+    .multiplyScalar(CONVO_BEANIE_LEFT * (altSpeaker ? -1 : 1));
   const beanieFocus = isBeanieSpeaking() && !dialog.awaitingChoice;
   const subject = beanieFocus ? her.position : npc;
-  const rawSubjectObj = beanieFocus ? her : dialog.npcObj;
+  const speakingNpc = altSpeaker || dialog.npcObj;
+  const rawSubjectObj = beanieFocus ? her : speakingNpc;
   const subjectObj = dialogueVisualObject(rawSubjectObj, beanieFocus);
   const distanceObj = subjectObj !== rawSubjectObj ? rawSubjectObj : null;
   // Rachel (Beanie) and Bred are the two humans. Their lines get a closer,
@@ -6056,16 +6119,36 @@ function updateTalkCam(dt){
     dialog.chippySwayT = (dialog.chippySwayT || 0) + dt;
     chippyModelObj.rotateZ(Math.sin(dialog.chippySwayT*2.4)*0.05);
   } else if (dialog.npcObj && dialog.npcObj.isObject3D && !isChippy){
-    const npcPos3 = dialog.npcObj.getWorldPosition(new THREE.Vector3());
-    const toHer = tangentToward(npcPos3, up, her.position);
-    const toCamera = tangentToward(npcPos3, up, goal);
-    dialog.npcObj.quaternion.copy(quatFromBasis(up, toHer.lerp(toCamera, 0.48).normalize()));
+    // Face whoever this character is talking with (Beanie, or in a group
+    // scene the other bird), opened a little toward the lens.
+    const faceWorld = (obj, target, open=0.48) => {
+      const p3 = obj.getWorldPosition(new THREE.Vector3());
+      const toT = tangentToward(p3, up, target);
+      const toCamera = tangentToward(p3, up, goal);
+      const wq = quatFromBasis(up, toT.lerp(toCamera, open).normalize());
+      obj.quaternion.copy(obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wq));
+    };
+    if (dialog.speakerObjs){
+      const others = Object.values(dialog.speakerObjs).filter((o) => o && o.isObject3D);
+      if (altSpeaker){
+        faceWorld(altSpeaker, dialog.npcObj.getWorldPosition(new THREE.Vector3()));   // speaker talks to the main NPC
+        faceWorld(dialog.npcObj, altSpeaker.getWorldPosition(new THREE.Vector3()), 0.25);
+      } else {
+        faceWorld(dialog.npcObj, beanieFocus ? her.position : (others[0] ? others[0].getWorldPosition(new THREE.Vector3()) : her.position));
+        for (const o of others) faceWorld(o, beanieFocus ? her.position : dialog.npcObj.getWorldPosition(new THREE.Vector3()), 0.25);
+      }
+    } else {
+      const npcPos3 = dialog.npcObj.getWorldPosition(new THREE.Vector3());
+      const toHer = tangentToward(npcPos3, up, her.position);
+      const toCamera = tangentToward(npcPos3, up, goal);
+      dialog.npcObj.quaternion.copy(quatFromBasis(up, toHer.lerp(toCamera, 0.48).normalize()));
+    }
   }
   // Dialogue birds remain fully grounded. A restrained two-degree roll is
   // their only talk motion, and it stops whenever Beanie is speaking.
-  if (dialog.npcObj && dialog.npcObj.userData.dialogueBird && !beanieFocus && !dialog.awaitingChoice){
+  if (speakingNpc && speakingNpc.userData.dialogueBird && !beanieFocus && !dialog.awaitingChoice){
     dialog.birdSwayT = (dialog.birdSwayT || 0) + dt;
-    dialog.npcObj.rotateZ(Math.sin(dialog.birdSwayT*2.15)*0.032);
+    speakingNpc.rotateZ(Math.sin(dialog.birdSwayT*2.15)*0.032);
   }
 
   /* Shot/reverse-shot, the way Genshin cuts a conversation.
@@ -6076,9 +6159,12 @@ function updateTalkCam(dt){
      drifts as the characters sway, which is what still read as a little
      zoom-in on every single line. Changing speaker is a hard cut to the other
      side's held shot. */
-  const focusChanged = dialog._lastFocus !== beanieFocus;
+  // Cut on every change of who is speaking (in a group scene that includes
+  // the two birds taking turns, not only Beanie vs. the NPC).
+  const focusKey = beanieFocus ? 'beanie' : (altSpeaker ? altSpeaker.uuid : 'npc');
+  const focusChanged = dialog._lastFocus !== focusKey;
   if (focusChanged || !dialog._shot) dialog._shot = { goal: goal.clone(), look: look.clone() };
-  dialog._lastFocus = beanieFocus;
+  dialog._lastFocus = focusKey;
   const shot = dialog._shot;
   if (!dialog._introDone){
     camPos.lerp(shot.goal, 1 - Math.exp(-3.25*dt));
@@ -6643,6 +6729,23 @@ let bredCutscene = null;
 // heads while the sky turns pink and Pisces/Gemini fade in → two short talks →
 // he hands her a LETTER → friends gather and watch → the letter opens → THE END.
 const BRED_CUT = { wave:5.2, walk:3.4, meet:3.2, sky:4.5, letter:3.8, friends:5.0 };
+// The letter beat: one step toward her, wave the envelope, then pass it over.
+// A bone by its Blender name. GLTFLoader strips characters such as '.' from
+// node names ('Hand.R' arrives as 'HandR'), so match either spelling.
+function findBone(root, name){
+  const want = name.replace(/[^A-Za-z0-9_]/g, '');
+  let hit = null;
+  root.traverse((o) => { if (!hit && (o.name === name || o.name === want)) hit = o; });
+  return hit;
+}
+const LETTER_BEATS = { step:0.9, give:3.6, pass:0.7, total:4.9 };
+// The envelope is a thin box whose broad face is its local +y; turn that face
+// toward the lens (with an optional wobble) so it reads as a letter.
+function faceLetterToCamera(letter, wobble){
+  letter.quaternion.copy(camera.quaternion)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), Math.PI/2))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), wobble));
+}
 const BRED_FAR = 8.5;   // fixed far distance between them during the wave
 // The Walk clip is walk-in-PLACE (~0.88s/cycle, no root translation). This is
 // the ground speed one full stride cycle "covers" at timeScale 1 - used to pick
@@ -6950,24 +7053,68 @@ function updateBredCutscene(dt){
       framePair(3.5, 1.4, 0, 1.25);   // upper bodies while he talks
       if (cutsceneSayTick(bc, sdt)){
         bc.letterStage='hand'; bc.t=0;
-        bc.letter = makeLetterProp(); bc.letter.scale.setScalar(1.5); scene.add(bc.letter);
+        bc.letter = makeLetterProp(); bc.letter.scale.setScalar(3.0); bc.letter.visible = false; scene.add(bc.letter);
+        bc.letterStepFrom = bredG.position.clone();
+        bc.letterStepTo = bredG.position.clone().lerp(her.position, 0.3);
+        bc.letterHand = null; bc.waveStarted = false;
+        if (bredG.userData.setWalk) bredG.userData.setWalk(1, 1.0);
       }
     } else {
-      const k = Math.min(1, bc.t / BRED_CUT.letter), e = k*k*(3-2*k);
-      const from = tmpV2.copy(bredG.position).addScaledVector(up, 1.15);
-      const to = tmpV3.copy(her.position).addScaledVector(up, 1.15);
-      bc.letter.position.lerpVectors(from, to, e).addScaledVector(up, Math.sin(e*Math.PI)*0.35);
-      bc.letter.quaternion.copy(camera.quaternion);
-      framePair(3.9, 1.35, 0);
-      if (bc.t > BRED_CUT.letter){ bc.phase='friends'; bc.t=0;
-        bc.letter.position.copy(to); }   // she now holds it to her chest
+      // Bred takes one step toward her, then waves the envelope in his raised
+      // hand (his real Wave clip, the letter riding the hand bone), and hands
+      // it over to her. It used to float from his face to hers, which read as
+      // him passing it mouth to mouth.
+      const L = LETTER_BEATS, t = bc.t;
+      if (t < L.step){
+        const k = t / L.step, e = k*k*(3-2*k);
+        bredG.position.lerpVectors(bc.letterStepFrom, bc.letterStepTo, e);
+        const w = Math.max(0, Math.min(1, t/0.2, (L.step - t)/0.25));
+        if (bredG.userData.setWalk) bredG.userData.setWalk(w, 1.0);
+      } else if (!bc.waveStarted){
+        bc.waveStarted = true;
+        bredG.position.copy(bc.letterStepTo);
+        if (bredG.userData.playWave) bredG.userData.playWave(1.25);
+        bc.letter.visible = true;
+      }
+      // The hand bone's origin is the wrist, so the envelope centred there hid
+      // behind his forearm. Push it out past the fingers and a little toward
+      // the lens.
+      const handPos = (name) => {
+        const bone = findBone(bredG, name); if (!bone) return null;
+        const wrist = bone.getWorldPosition(new THREE.Vector3());
+        const elbow = bone.parent ? bone.parent.getWorldPosition(new THREE.Vector3()) : null;
+        if (elbow) wrist.addScaledVector(wrist.clone().sub(elbow).normalize(), 0.22);
+        return wrist.addScaledVector(camera.position.clone().sub(wrist).normalize(), 0.3);
+      };
+      const hR = handPos('Hand.R'), hL = handPos('Hand.L');
+      // Hold it in whichever hand the wave raises: lock the choice the first
+      // time one hand clearly rises above the other.
+      if (!bc.letterHand && hR && hL && t > L.step){
+        const dR = hR.clone().sub(bredG.position).dot(up), dL = hL.clone().sub(bredG.position).dot(up);
+        if (Math.abs(dR - dL) > 0.25) bc.letterHand = dR > dL ? 'Hand.R' : 'Hand.L';
+      }
+      const hand = (bc.letterHand === 'Hand.L' ? hL : hR) || tmpV2.copy(bredG.position).addScaledVector(up, 1.2);
+      const chest = tmpV3.copy(her.position).addScaledVector(up, 1.15).addScaledVector(tangentToward(her.position, up, bredG.position), 0.35);
+      if (t < L.give){
+        bc.letter.position.copy(hand);
+        // a little shake of the envelope as he waves it
+        faceLetterToCamera(bc.letter, Math.sin(t*16)*0.25);
+      } else {
+        const k = Math.min(1, (t - L.give) / L.pass), e = k*k*(3-2*k);
+        bc.letter.position.lerpVectors(hand, chest, e);
+        faceLetterToCamera(bc.letter, 0);
+        if (k >= 1 && !bc.letterIdle){ bc.letterIdle = true; if (bredG.userData.setIdlePose) bredG.userData.setIdlePose(); }
+      }
+      framePair(4.2, 1.4, 0, 1.3);
+      if (t > L.total){ bc.phase='friends'; bc.t=0;
+        bc.letter.position.copy(chest); }   // she now holds it to her chest
     }
   } else if (bc.phase === 'friends'){
     // bbak, Percy and Chippy pop up and gather in the distance, swaying, watching
     bredG.quaternion.copy(faceHer); applySway(); updatePinkSky(1);
     const k = Math.min(1, bc.t / BRED_CUT.friends);
     updateCutsceneFriends(sdt, k);
-    if (bc.letter){ bc.letter.position.copy(tmpV3.copy(her.position).addScaledVector(up, 1.1)); bc.letter.quaternion.copy(camera.quaternion); }
+    if (bc.letter){ bc.letter.position.copy(tmpV3.copy(her.position).addScaledVector(up, 1.15)); faceLetterToCamera(bc.letter, 0); }
     // frame the couple in the distance with the friends watching in the foreground
     if (cutsceneFriends){
       // Stand beside the couple and look across them at the couch, so the
@@ -7083,6 +7230,12 @@ function updatePinkSky(p){
 }
 function startLandingSequence(bi){
   curI = bi;
+  // Show the destination world's own detail now. The distance LOD was only
+  // re-applied in arrive(), after the title card, so the whole landing and
+  // title showed a bare planet (the Garden with no flowers) whenever the
+  // world had been hidden as off-world, e.g. after a number-key warp.
+  lodExtraWorld = null;
+  applyWorldLOD();
   updatePose();
   state = 'landing';
   camYaw = 0;
@@ -7301,7 +7454,7 @@ function arrive(bi){
       // A beat after the HUD/mission banner above finish settling back in -
       // firing instantly would collide with them on screen, same reason the
       // arrival toast right below this is skipped entirely.
-      setTimeout(() => showToast('📘 new page unlocked!', "check Beanie's journal"), 900);
+      setTimeout(() => showToast('📘 new page unlocked!', "check Beanie's journal", true), 900);
     }
     // Books/Cucumber/Pigeon's full mission text spells out the actual task
     // (e.g. "bring him 5 favourite books") before she's even met Chippy/
@@ -7445,10 +7598,13 @@ function startDialog(lines, onDone, opts={}){
   reticleEl.classList.add('hidden');
   dialogEl.classList.remove('hidden');
   dialog = { lines, idx:0, onDone, coo: opts.coo !== false, npcPos: opts.npcPos || null, npcObj: opts.npcObj || null,
-    defaultSpeaker: opts.speaker || 'Percy 🐦', chosenResponses:new Map(), awaitingChoice:false };
+    defaultSpeaker: opts.speaker || 'Percy 🐦', chosenResponses:new Map(), awaitingChoice:false,
+    // speakerObjs: { speakerName: Object3D } for a group conversation - a
+    // line spoken by that name gets its own close-up on that character.
+    speakerObjs: opts.speakerObjs || null };
   const extraVisible = opts.extraVisible || [];
   hideNearbyObstacles(opts.npcObj || null, extraVisible);   // clear props so nothing covers Beanie
-  enterConversationStage(opts.npcObj || null, extraVisible);
+  enterConversationStage(opts.npcObj || null, extraVisible, opts.stageExtras || []);
   showDialogLine();
 }
 function percyWorldPos(out){
@@ -8383,8 +8539,9 @@ function updateDots(){
   [...dotsEl.children].forEach((d, i) => d.classList.toggle('visited', visitedWorlds[i]));
 }
 let toastTimer = null;
-function showToast(title, tag){
+function showToast(title, tag, corner=false){
   toastEl.innerHTML = `${title}<span class="tag">${tag}</span>`;
+  toastEl.classList.toggle('corner', !!corner);   // bottom-right, out of the way of the scene
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4000);
@@ -9401,6 +9558,9 @@ window.__world = {
   },
   get visited(){ return [...visitedWorlds]; },
   bredPhase(){ return bredCutscene ? bredCutscene.phase : null; },
+  bredHands(){ if (!bredCutscene) return null; const bg = bredCutscene.bredG, up = bredCutscene.up;
+    const f = (n) => { const b = findBone(bg, n); return b ? +b.getWorldPosition(new THREE.Vector3()).sub(bg.position).dot(up).toFixed(3) : null; };
+    return { R:f('Hand.R'), L:f('Hand.L'), hand:bredCutscene.letterHand || null, stage:bredCutscene.letterStage, t:+bredCutscene.t.toFixed(2) }; },
   // Which movement keys the game currently believes are held down. A key that
   // is still listed here while nobody is touching the keyboard is the "she
   // walks off on her own" bug - see clearHeldKeys().
@@ -9888,6 +10048,11 @@ window.__world = {
       cukeRevealState: cukeReveal ? { t:+cukeReveal.t.toFixed(2), fadeStarted:!!cukeReveal.fadeStarted, solidHidden:!!cukeReveal.solidHidden } : null,
       groundCukeScale: +wr.groundCucumberHolders[0].holder.scale.x.toFixed(3) }; },
   triggerCukeReveal(){ startCukeRevealCutscene(); },
+  // debug-only: show the cucumber ring in place of the solid ring, freezing
+  // both on the same spin, to compare their orientation from one camera
+  ringSwapDebug(){ const wr = worldRefs.cucumber; if (!wr) return null;
+    for (const r of wr.cukeRingGroups){ r.rotation.y = wr.solidRing.rotation.y; r.visible = true; }
+    wr.solidRing.visible = false; renderScene(); return true; },
   playBredCutscene(){ startBredCutscene(); },
   bredWaveDebug(){ if(!bredCutscene) return 'no cutscene'; const b=bredCutscene.bredG; const bp=b.getWorldPosition(new THREE.Vector3()); return JSON.stringify({phase:bredCutscene.phase, t:+bredCutscene.t.toFixed(1), bredToHer:+bp.distanceTo(her.position).toFixed(1), camToBred:+camera.position.distanceTo(bp).toFixed(1), camToHer:+camera.position.distanceTo(her.position).toFixed(1), wave: b.userData.waveInfo ? b.userData.waveInfo() : null}); },
   jumpChain(){ const n = bodies[curI].chainNext; if (n != null) jumpTo(bodies[n]); },

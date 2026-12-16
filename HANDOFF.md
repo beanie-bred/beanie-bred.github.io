@@ -89,6 +89,8 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 - Debug hooks added: `landingPhase`, `bredPhase()`, `faceGiftBook(i, dist, cull)`.
 - Later the same day: Rachel wears the winter outfit in the Garden (`USE_SUMMER_OUTFIT` in `index.html`), the ending's cheering friends are the couch's own bbak, Percy and Chippy (no duplicates), the reunion is staged at least 8.5 units from the couch, and human dialogue uses a Genshin-style head-to-chest close-up.
 
+- Third batch: Bred's letter beat is a step, a wave with the envelope in Hand.R (`LETTER_BEATS`, `findBone`, since GLTFLoader renames `Hand.R` to `HandR`), then a hand-off. The Emerald solid ring is rotated to match the cucumber ring. The page toast uses `showToast(..., corner=true)`. Doodles follows at her left (`DOODLES_FOLLOW_SIDE`). `startDialog` accepts `speakerObjs` and `stageExtras`, so a third character can stand in the triangle and get close-ups when the line's speaker matches (used by the Percy and Doodles reunion). `startLandingSequence` applies the world LOD before the title, so the Garden flowers show. Polaroid padding is in px. Debug hooks `bredHands()` and `ringSwapDebug()` were added.
+
 
 ### Branches
 
@@ -134,6 +136,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 1. ~~**Card message review by Justin.**~~ Done on 2026-12-14: the ending shows photos of his real card.
 2. **Confirm the fifth gift book.** Love That Dog replaced The Picture of Dorian Gray on 2026-12-16. If Dorian should stay instead, change one entry in `BOOK_TITLES` and `BOOK_COVERS` (`books/dorian.jpg` is still in the repo).
 3. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
+   Also watch the new Bred letter wave and the Percy and Doodles three-way conversation at full speed on real hardware.
 4. ~~**Save and resume**~~ Done on 2026-12-04. Formerly: **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
 5. **A-tier visual polish** from the July 17 review list in section 3 (A3, the flower blocking the ending camera, is done).
 6. If Emerald Meadow ever needs headroom, its 60 sheep could get the same merged-mesh treatment as the pigeons.
