@@ -1,4 +1,9 @@
 # ROADMAP
+- [x] **Plaza conversation camera, Garden grass and facing** (2026-12-16, fourth batch).
+      - Percy and Doodles' lines to each other (`to:'bird'`) use over-the-shoulder singles: the speaker is framed 30 degrees off the line to the listener, from the side away from the third character, so no one stands behind the speaker. The birds face each other.
+      - While Rachel picks a reply in that scene, a wide shot over her shoulder shows both birds facing her.
+      - The Garden cutscene clears grass tufts as well as flowers (`finalize(keepPositions)` on the Garden grass), so nothing cuts through Bred or Rachel.
+      - Rachel is locked to face Bred through every reunion beat (`BRED_FACE_PHASES`). The earlier back-to-Bred screenshots came from a QA script that kept walking after the scene started; the lock makes that impossible in play as well.
 - [x] **Letter wave, three-way Plaza reunion, layout fixes** (2026-12-16, third batch).
       - Bred no longer passes the letter mouth to mouth. He takes a step toward Beanie, raises the envelope in his waving hand and shakes it, then hands it to her chest.
       - Emerald Meadow: the solid green ring now lies in the same plane as the cucumber ring it turns into.

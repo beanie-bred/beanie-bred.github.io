@@ -2986,7 +2986,15 @@ class InstancedChunks {
     }
     c.toArray(this.cols, i*3);
   }
-  finalize(){
+  finalize(keepPositions = false){
+    // Optionally keep each instance's local position so instances can later be
+    // hidden by area (the Garden grass, cleared around the ending cutscene).
+    if (keepPositions){
+      this.positions = new Float32Array(this.count*3);
+      for (let i = 0; i < this.count; i++){
+        this.positions[i*3] = this.mats[i*16+12]; this.positions[i*3+1] = this.mats[i*16+13]; this.positions[i*3+2] = this.mats[i*16+14];
+      }
+    }
     const nC = CHUNK_DIRS.length, buckets = Array.from({ length:nC }, () => []);
     const d = new THREE.Vector3();
     this.chunkOf = new Int16Array(this.count).fill(-1);
@@ -3019,7 +3027,7 @@ class InstancedChunks {
   }
 }
 
-function grassField(g, R, count, color, skipN=null, skipAng=0){
+function grassField(g, R, count, color, skipN=null, skipAng=0, keepPositions=false){
   // soft rounded "velvet tuft" instead of a spiky blade - reads like short
   // brushed fleece rather than individual grass blades (see ART_BIBLE.md).
   // Capsule subdivisions dropped from (3,6)=~156 tris to (1,4)=~30: at these
@@ -3042,7 +3050,7 @@ function grassField(g, R, count, color, skipN=null, skipAng=0){
     dummy.updateMatrix();
     im.setMatrixAt(i, dummy.matrix);
   }
-  return im.finalize();
+  return im.finalize(keepPositions);
 }
 
 function buildCucumber(g, R){
@@ -3767,7 +3775,7 @@ function spawnPigeonFleeOnLanding(landPos){
 function buildGarden(g, R, ctx){
   // Still reads as a completely packed meadow, but avoids pushing slower
   // integrated GPUs through 75k+ instances the instant a QA warp lands here.
-  grassField(g, R, 25000, PALETTE.sageGreen);
+  const gardenGrass = grassField(g, R, 25000, PALETTE.sageGreen, null, 0, true);
   const couchN = V().set(0.2, 1, 0.1).normalize();
   const landN = ctx.gardenLandN;
   const dummy = new THREE.Object3D();
@@ -4202,6 +4210,20 @@ function buildGarden(g, R, ctx){
       for (const part of f.parts){ part.im.setMatrixAt(part.i, _zeroMat); touched.add(part.im); }
     }
     for (const im of touched) im.instanceMatrix.needsUpdate = true;
+    // The grass tufts reach about knee height on the couple, so at a low
+    // cutscene camera they cut through Bred's and Beanie's legs and bodies.
+    // Clear them from the same areas (setMatrixAt routes to the right chunk).
+    const gp = gardenGrass.positions;
+    if (gp){
+      for (let i = 0; i < gardenGrass.count; i++){
+        if (gp[i*3] === 1e9) continue;
+        const fx = gp[i*3] + gardenCenter.x, fy = gp[i*3+1] + gardenCenter.y, fz = gp[i*3+2] + gardenCenter.z;
+        for (const c of clears){
+          const dx=fx-c.p.x, dy=fy-c.p.y, dz=fz-c.p.z;
+          if (dx*dx+dy*dy+dz*dz < c.r*c.r){ gardenGrass.setMatrixAt(i, _zeroMat); gp[i*3] = 1e9; break; }
+        }
+      }
+    }
   }
   return { couchN, bred, percy, chippyPlush, bbakPlush, couchCrew, couch, clearStage };
 }
@@ -4894,18 +4916,18 @@ const PERCY_NUDGE_DOODLES = [ `A name starting with "D"… from way back in 1690
 // take turns (each gets his own close-up, see opts.speakerObjs in startDialog)
 // and Rachel chimes in.
 const PERCY_REUNION = [
-  `…Doodles? DOODLES! Oh, it's really you! 🥹`,
-  { speaker:DOODLES_CFG.speaker, text:`…Percy? Percy from the old fountain? You got so BIG!` },
-  `And you still waddle exactly the same. I'd know that waddle anywhere.`,
-  { speaker:DOODLES_CFG.speaker, text:`I looked for you for so long. Everyone kept saying dodos don't come back, so I stopped looking.` },
-  `I never stopped. I asked every pigeon in this plaza, every single day.`,
-  { speaker:DOODLES_CFG.speaker, text:`*sniffle* I told Rachel I missed my family. I didn't know my family was right here.` },
+  { text:`…Doodles? DOODLES! Oh, it's really you! 🥹`, to:'bird' },
+  { speaker:DOODLES_CFG.speaker, text:`…Percy? Percy from the old fountain? You got so BIG!`, to:'bird' },
+  { text:`And you still waddle exactly the same. I'd know that waddle anywhere.`, to:'bird' },
+  { speaker:DOODLES_CFG.speaker, text:`I looked for you for so long. Everyone kept saying dodos don't come back, so I stopped looking.`, to:'bird' },
+  { text:`I never stopped. I asked every pigeon in this plaza, every single day.`, to:'bird' },
+  { speaker:DOODLES_CFG.speaker, text:`*sniffle* I told Rachel I missed my family. I didn't know my family was right here.`, to:'bird' },
   { speaker:'Rachel 🐰', text:`I'm so glad I could bring you two back together.`, alt:`You found each other again. That makes every step worth it.` },
   `Rachel, you brought my family back to me. I could never thank you enough. 🤍`,
   { speaker:DOODLES_CFG.speaker, text:`She was very patient with me, too. I am not a fast walker. 🦤` },
   { speaker:'Rachel 🐰', text:`Alright, Percy, where to next?`, alt:`I'm ready for the next adventure. Lead the way, Percy!` },
   `Now: hop on my back and hold tight. I know EXACTLY where Bred is!`,
-  { speaker:DOODLES_CFG.speaker, text:`Go! I'm not going anywhere this time. I'll be right here when you come back.` } ];
+  { speaker:DOODLES_CFG.speaker, text:`Go! I'm not going anywhere this time. I'll be right here when you come back.`, to:'bird' } ];
 
 const plazaQuest = { phase:'intro', step:0, decoyHolders:[], active:null, doodles:null, talkingPigeon:null };
 function tiltDir(n, angle, azimuth){
@@ -6089,6 +6111,48 @@ function updateTalkCam(dt){
   const look = new THREE.Vector3().copy(frame.focus)
     .addScaledVector(towardPartner, 0.18);
 
+  // Group scene (Percy and Doodles): each bird line is a clean single of the
+  // speaker. The camera sits 40 degrees off the line from the speaker to the
+  // one he is talking to (the other bird for lines marked to:'bird', else
+  // Beanie), on the side AWAY from the third character, so nobody stands
+  // between the lens and the speaker's face. The listener then sits just off
+  // frame, which reads as the two of them talking straight to each other.
+  let groupFace = null;
+  if (dialog.speakerObjs && dialog.awaitingChoice && dialog.npcObj && dialog.npcObj.isObject3D){
+    // While Beanie picks a reply: a wide shot over her shoulder with both
+    // birds facing her, side by side, instead of one bird filling the frame.
+    const birds = [dialog.npcObj, ...Object.values(dialog.speakerObjs).filter((o) => o && o.isObject3D && o !== dialog.npcObj)];
+    const mid = new THREE.Vector3();
+    for (const o of birds) mid.add(o.getWorldPosition(new THREE.Vector3()));
+    mid.multiplyScalar(1/birds.length);
+    const toMid = tangentToward(her.position, up, mid);
+    const perp = new THREE.Vector3().crossVectors(up, toMid).normalize();
+    const span = mid.distanceTo(her.position);
+    goal.copy(her.position).addScaledVector(toMid, -span*1.3).addScaledVector(perp, span*1.1).addScaledVector(up, span*0.75);
+    look.copy(mid).addScaledVector(up, 1.0);
+    groupFace = { S:null, aPos:her.position.clone(), others:birds, sPos:her.position.clone() };
+  } else if (dialog.speakerObjs && !beanieFocus && !dialog.awaitingChoice && dialog.npcObj && dialog.npcObj.isObject3D){
+    const lineObj = dialog.lines[dialog.idx];
+    const toBird = !!(lineObj && typeof lineObj === 'object' && lineObj.to === 'bird');
+    const birds = [dialog.npcObj, ...Object.values(dialog.speakerObjs).filter((o) => o && o.isObject3D && o !== dialog.npcObj)];
+    const S = speakingNpc;
+    const otherBird = birds.find((o) => o !== S) || null;
+    const sPos = S.getWorldPosition(new THREE.Vector3());
+    const aPos = (toBird && otherBird) ? otherBird.getWorldPosition(new THREE.Vector3()) : her.position.clone();
+    const thirdPos = (toBird && otherBird) ? her.position.clone() : (otherBird ? otherBird.getWorldPosition(new THREE.Vector3()) : null);
+    const dirSA = tangentToward(sPos, up, aPos);
+    const perp = new THREE.Vector3().crossVectors(up, dirSA).normalize();
+    if (thirdPos && tangentToward(sPos, up, thirdPos).dot(perp) > 0) perp.negate();
+    // 30 degrees off the sightline and a little further back: the listener's
+    // near shoulder just enters the edge of frame, so it reads as the two
+    // of them talking to each other, without anyone covering the speaker.
+    const th = THREE.MathUtils.degToRad(30);
+    const camDir = dirSA.clone().multiplyScalar(Math.cos(th)).addScaledVector(perp, Math.sin(th)).normalize();
+    goal.copy(frame.focus).addScaledVector(camDir, closeDistance*1.25).addScaledVector(up, 0.12);
+    look.copy(frame.focus);
+    groupFace = { S, aPos, listener:(toBird ? otherBird : null), sPos, others:birds.filter((o) => o !== S) };
+  }
+
   // Keep the face-to-face read, then open both characters diagonally
   // toward the lens. They still face one another, just no longer in a rigid
   // mugshot profile that hides half their expressions.
@@ -6130,9 +6194,11 @@ function updateTalkCam(dt){
     };
     if (dialog.speakerObjs){
       const others = Object.values(dialog.speakerObjs).filter((o) => o && o.isObject3D);
-      if (altSpeaker){
-        faceWorld(altSpeaker, dialog.npcObj.getWorldPosition(new THREE.Vector3()));   // speaker talks to the main NPC
-        faceWorld(dialog.npcObj, altSpeaker.getWorldPosition(new THREE.Vector3()), 0.25);
+      if (groupFace){
+        // Speaker turns to whoever he is addressing, opened only slightly
+        // toward the lens; everyone else looks at the speaker.
+        if (groupFace.S) faceWorld(groupFace.S, groupFace.aPos, 0.2);
+        for (const o of groupFace.others) faceWorld(o, groupFace.sPos, groupFace.S ? 0 : 0.3);
       } else {
         faceWorld(dialog.npcObj, beanieFocus ? her.position : (others[0] ? others[0].getWorldPosition(new THREE.Vector3()) : her.position));
         for (const o of others) faceWorld(o, beanieFocus ? her.position : dialog.npcObj.getWorldPosition(new THREE.Vector3()), 0.25);
@@ -6161,7 +6227,7 @@ function updateTalkCam(dt){
      side's held shot. */
   // Cut on every change of who is speaking (in a group scene that includes
   // the two birds taking turns, not only Beanie vs. the NPC).
-  const focusKey = beanieFocus ? 'beanie' : (altSpeaker ? altSpeaker.uuid : 'npc');
+  const focusKey = beanieFocus ? 'beanie' : (dialog.speakerObjs && dialog.awaitingChoice) ? 'choice' : (altSpeaker ? altSpeaker.uuid : 'npc');
   const focusChanged = dialog._lastFocus !== focusKey;
   if (focusChanged || !dialog._shot) dialog._shot = { goal: goal.clone(), look: look.clone() };
   dialog._lastFocus = focusKey;
@@ -6939,6 +7005,7 @@ function heartsAboveHeads(bc, sdt){
     tmpV.copy(bc.up).multiplyScalar(0.5 + Math.random()*0.3).addScaledVector(bc.side, (Math.random()-0.5)*0.15),
     2.6 + Math.random()*1.6, 0.6 + Math.random()*1.4, 0.9);
 }
+const BRED_FACE_PHASES = new Set(['wave','walk','meet','sky','starTalk','loveTalk','letter','friends']);
 function updateBredCutscene(dt){
   const bc = bredCutscene, bredG = bc.bredG, up = bc.up;
   const sdt = Math.min(dt, 0.05);   // clamp: a hitch or tab-blur must never skip a beat or a line of dialogue
@@ -6947,6 +7014,15 @@ function updateBredCutscene(dt){
   // hidden the render loop pauses, so bc.t simply freezes and resumes - the
   // cutscene never fast-forwards or skips the typed dialogue.
   bc.t += sdt;
+  // Beanie faces Bred for the whole reunion. Re-applied every frame so no
+  // stray input or earlier heading can leave her with her back to him.
+  if (BRED_FACE_PHASES.has(bc.phase)){
+    const bw = bredG.getWorldPosition(new THREE.Vector3());
+    if (bw.distanceToSquared(her.position) > 1e-4){
+      orientation.copy(quatFromBasis(herUp(new THREE.Vector3()), tangentToward(her.position, herUp(new THREE.Vector3()), bw)));
+      updatePose();
+    }
+  }
   // The stage cleared at the start covers the couple, Bred's path and the
   // friends, but the camera moves between beats and random flowers right in
   // front of the lens kept blocking the shot. Several times a second, clear
@@ -9560,7 +9636,13 @@ window.__world = {
   bredPhase(){ return bredCutscene ? bredCutscene.phase : null; },
   bredHands(){ if (!bredCutscene) return null; const bg = bredCutscene.bredG, up = bredCutscene.up;
     const f = (n) => { const b = findBone(bg, n); return b ? +b.getWorldPosition(new THREE.Vector3()).sub(bg.position).dot(up).toFixed(3) : null; };
-    return { R:f('Hand.R'), L:f('Hand.L'), hand:bredCutscene.letterHand || null, stage:bredCutscene.letterStage, t:+bredCutscene.t.toFixed(2) }; },
+    const bgW = bg.getWorldPosition(new THREE.Vector3()), toBred = tangentToward(her.position, up, bgW).clone();
+    const model = herSummerGroup || herWinterGroup;
+    const mf = model ? tangentToward(her.position, up, model.localToWorld(new THREE.Vector3(0,0,1))).clone() : null;
+    const bf = tangentToward(bgW, up, bg.localToWorld(new THREE.Vector3(0,0,1))).clone();
+    return { R:f('Hand.R'), L:f('Hand.L'), hand:bredCutscene.letterHand || null, stage:bredCutscene.letterStage, t:+bredCutscene.t.toFixed(2),
+      herFacesBred:+herFwd(new THREE.Vector3()).dot(toBred).toFixed(2), herModelFacesBred: mf ? +mf.dot(toBred).toFixed(2) : null,
+      bredFacesHer:+bf.dot(toBred.clone().negate()).toFixed(2) }; },
   // Which movement keys the game currently believes are held down. A key that
   // is still listed here while nobody is touching the keyboard is the "she
   // walks off on her own" bug - see clearHeldKeys().
