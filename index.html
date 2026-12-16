@@ -28,6 +28,7 @@
     filter:drop-shadow(0 6px 30px rgba(0,0,0,.35)) drop-shadow(0 0 60px rgba(150,180,255,.25));
     animation:logoFloat 4.2s ease-in-out infinite}
   @keyframes logoFloat{50%{transform:translateY(-10px)}}
+  #startOver{display:block;margin-top:0.6vh;font-size:0.5em;font-weight:600;opacity:0.8}
   #pressSpace{margin-top:2.4vh;font-size:clamp(22px,4.2vw,34px);font-weight:700;color:#fff6e6;
     letter-spacing:1.5px;animation:pulseTxt 1.6s ease-in-out infinite}
   @keyframes pulseTxt{0%,100%{text-shadow:0 0 22px rgba(255,209,102,.85),0 0 46px rgba(255,209,102,.5)}
@@ -2583,6 +2584,14 @@ function buildChicago(g, R){
   return { towerN: topN, colliders };
 }
 
+// Chippy's five gift books: Rachel's real books, with their real covers.
+// Shared by the 3D gift books, the "collected" popup and the journal stickers.
+const BOOK_TITLES = [
+  'The Giver', 'The Odyssey', 'Love That Dog',
+  'Thinking, Fast and Slow', 'The Life-Changing Magic of Tidying Up',
+];
+const BOOK_COVERS = ['books/giver.jpg', 'books/odyssey.jpg', 'books/love-that-dog.jpg',
+                     'books/thinking.jpg', 'books/tidy.jpg'];
 function buildBooks(g, R){
   const covers = [0xf2a0b4, 0xa8c8f0, 0xb8e0c0, 0xf2d8a0, 0xd8b8e8, 0xf0b8a0, 0x9fd8d0, 0xe8c8d8];
   function makeBook(s){
@@ -2816,15 +2825,13 @@ function buildBooks(g, R){
   const GIFT_COLORS = [0xf2a0b4, 0xa8c8f0, 0xb8e0c0, 0xf2d8a0, 0xd8b8e8];
   // Read off the cover art in books/ - these are her actual books, so the
   // titles in dialogue must match the covers on the models exactly.
-  const GIFT_TITLES = [
-    'The Giver', 'The Odyssey', 'The Picture of Dorian Gray',
-    'Thinking, Fast and Slow', 'The Life-Changing Magic of Tidying Up',
-  ];
+  const GIFT_TITLES = BOOK_TITLES;
   // Rachel's actual books. These covers live in books/ (restored from commit
   // 5033f8a, which had never reached the branch the game is built from, which
   // is why these were five invented titles on flat colour instead).
-  const GIFT_COVERS = ['books/giver.jpg', 'books/odyssey.jpg', 'books/dorian.jpg',
-                       'books/thinking.png', 'books/tidy.jpg'];
+  // thinking.png was a Git LFS pointer, which GitHub Pages serves as text, so
+  // that book rendered as a blank coloured block. The covers are now plain JPGs.
+  const GIFT_COVERS = BOOK_COVERS;
   const coverLoader = new THREE.TextureLoader();
   const giftBooks = [];
   for (let i = 0; i < 5; i++){
@@ -2835,30 +2842,35 @@ function buildBooks(g, R){
     // spinner turns about the surface normal, the book is tipped a quarter
     // turn so a cover faces outward and sweeps past the camera as it rotates.
     const spinner = new THREE.Group();
-    const bk = makeBook(2.4);   // big, obvious
-    bk.rotation.x = -Math.PI/2;
+    // A real book's proportions, standing upright: the covers are the box's
+    // +z/-z faces, which BoxGeometry maps upright and unmirrored from outside.
+    // The old gift books reused the flat stack book (1.25 x 0.92 faces) tipped
+    // on its side, which stretched every portrait cover sideways and turned
+    // the art a quarter turn.
+    const bk = new THREE.Group();
+    const BW = 1.5, BH = 2.25, BD = 0.4;
+    bk.add(new THREE.Mesh(new THREE.BoxGeometry(BW, BH, BD), mat(GIFT_COLORS[i])));
+    const pagesBlock = new THREE.Mesh(new THREE.BoxGeometry(BW*0.94, BH*0.95, BD*0.8),
+      mat(0xfaf4e6, { roughness:0.9 }));
+    pagesBlock.position.x = BW*0.04;
+    bk.add(pagesBlock);
     spinner.add(bk);
     // The cover art goes on the two big faces of the book (BoxGeometry order is
-    // +x,-x,+y,-y,+z,-z and the book is wide and flat, so +y/-y are the covers);
-    // the edges stay the book's own colour so the page block still reads.
+    // +x,-x,+y,-y,+z,-z, so +z/-z are the covers); the edges stay the book's
+    // own colour. Both faces read correctly from outside with the same texture.
     const coverTex = coverLoader.load(GIFT_COVERS[i % GIFT_COVERS.length]);
     coverTex.colorSpace = THREE.SRGBColorSpace;
-    // A box's two opposite faces have mirrored UVs, so putting the SAME
-    // texture on both printed the title backwards on one side - and since the
-    // book now stands up and rotates, that backwards side sweeps past the
-    // camera every turn. The back face gets its own copy flipped on U.
-    const backTex = coverTex.clone();
-    backTex.colorSpace = THREE.SRGBColorSpace;
-    backTex.wrapS = THREE.RepeatWrapping;
-    backTex.repeat.x = -1;
-    backTex.offset.x = 1;
-    backTex.needsUpdate = true;
+    coverTex.anisotropy = 4;
+    const backTex = coverTex;
     const edgeMat = () => mat(GIFT_COLORS[i], { roughness:0.5, emissive:GIFT_COLORS[i], emissiveIntensity:0 });
-    const faceMat = (tex) => mat(0xffffff, { map:tex, roughness:0.55, emissive:0xffffff,
-      emissiveMap:tex, emissiveIntensity:0 });
+    // Slightly under white, and a gentler glow than the edges below, so pale
+    // covers (Thinking, Fast and Slow; Tidying Up) keep their printing instead
+    // of blooming into a blank white card.
+    const faceMat = (tex) => { const m = mat(0xe6e6e6, { map:tex, roughness:0.7, emissive:0xffffff,
+      emissiveMap:tex, emissiveIntensity:0 }); m.userData.coverFace = true; return m; };
     bk.children[0].material = [edgeMat(), edgeMat(),
-      faceMat(coverTex), faceMat(backTex), edgeMat(), edgeMat()];
-    spinner.position.y = 1.4;   // lift the book up off the ground so it stands out
+      edgeMat(), edgeMat(), faceMat(coverTex), faceMat(backTex)];
+    spinner.position.y = 1.6;   // lift the book up off the ground so it stands out
     holder.add(spinner);
     // glowing halo around the book
     const halo = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12),
@@ -2892,13 +2904,13 @@ function buildBooks(g, R){
     animators.push((t) => {
       if (!holder.visible) return;
       spinner.rotation.y = t*0.9 + ph;
-      spinner.position.y = 1.4 + 0.2*Math.sin(t*1.6 + ph);
+      spinner.position.y = 1.6 + 0.2*Math.sin(t*1.6 + ph);
       // Don't glow/beacon until Chippy has actually asked for these - she
       // shouldn't be able to spot the "glowy ones" before she even knows
       // to look for them.
       const missionActive = booksQuest.phase >= 1;
       beacon.visible = halo.visible = beam.visible = missionActive;
-      for (const m of bkMats) m.emissiveIntensity = missionActive ? 0.55 : 0;
+      for (const m of bkMats) m.emissiveIntensity = missionActive ? (m.userData.coverFace ? 0.12 : 0.55) : 0;
       if (missionActive){
         beacon.rotation.y = t*1.6; beacon.position.y = 3.4 + 0.25*Math.sin(t*2 + ph);
         halo.material.opacity = 0.16 + 0.09*Math.sin(t*2 + ph);
@@ -2910,7 +2922,7 @@ function buildBooks(g, R){
     // so without an explicit default the beacons were already lit the first
     // time she set foot on Main Stacks. (qa/sim.js catches exactly this.)
     beacon.visible = halo.visible = beam.visible = false;
-    giftBooks.push({ holder, beacon, halo, beam, dir: n.clone(), taken:false, color: GIFT_COLORS[i], title: GIFT_TITLES[i], idx:i });
+    giftBooks.push({ holder, beacon, halo, beam, dir: n.clone(), taken:false, color: GIFT_COLORS[i], title: GIFT_TITLES[i], cover: GIFT_COVERS[i], idx:i });
   }
   return { chippy, chippyN, giftBooks, colliders,
     get chippyModel(){ return chippyModel; },
@@ -4423,7 +4435,7 @@ function pickupBook(gb){
       randDir().multiplyScalar(2).addScaledVector(herUp(V()), 2), 0.7, 4);
   if (booksQuest.phase === 0) booksQuest.phase = 1;   // allow grabbing before talking, too
   refreshBooksGuide();
-  showBookPop(gb.color, gb.title);
+  showBookPop(gb.color, gb.title, gb.cover);
   earnSticker('book' + (gb.idx + 1));
 }
 
@@ -5335,8 +5347,61 @@ function qaGiveNext(){
     }
   }
 }
+// QA skip key (P). One press moves the game one step forward from wherever
+// it is, so every beat can be checked quickly without replaying the legwork:
+// a running conversation jumps to its end (taking the first reply at each
+// choice and running its normal completion), a landing or notice beat ends,
+// Chicago's letter is marked read, the Garden starts the ending cutscene, and
+// on the quest worlds P does the next quest step (qaGiveNext above).
+function finishDialogForQA(){
+  for (let guard = 0; dialog && guard < 200; guard++){
+    if (dialog.awaitingChoice){ chooseDialogByKey(0); continue; }
+    const line = currentDialogText();
+    dialogTextEl.textContent = line;
+    dialog.lineT = line.length * DIALOG_CHAR_SECONDS;
+    dialog.revealCount = line.length;
+    const before = dialog;
+    advanceDialog();
+    // A completion callback may open the next conversation; stop there so
+    // each press skips exactly one conversation.
+    if (dialog && dialog !== before) break;
+  }
+}
+function completeChicagoForQA(){
+  if (dialog) return finishDialogForQA();   // the letter itself is playing: its own callback finishes Chicago
+  if (chicagoMessenger) dismissChicagoMessenger();
+  bodies[0].missionDone = true;
+  introLocked = false;
+  setMission(bodies[0].mission);
+  journalBtn.classList.remove('hidden');
+  showToast('✉️ QA: letter read', 'leap unlocked');
+}
+function qaSkip(){
+  if (state === 'talk' && dialog){ finishDialogForQA(); return; }
+  if (state === 'notice' && notice){ notice.t = NOTICE_DURATION + 1; return; }
+  if (state === 'landing' && landing){
+    if (landing.phase !== 'orbit'){
+      const up = herUp(new THREE.Vector3());
+      landing.phase = 'orbit';
+      landing.orbitBasisA = arbitraryPerp(up);
+      landing.orbitBasisB = new THREE.Vector3().crossVectors(up, landing.orbitBasisA).normalize();
+      camFill.intensity = CAMFILL_BASE_INTENSITY;
+    }
+    landing.t = Math.max(landing.t, 2);
+    finalizeLanding();
+    return;
+  }
+  if (state !== 'walk') return;
+  if (curI === 0 && (introLocked || !bodies[0].missionDone)){ completeChicagoForQA(); return; }
+  if (curI === GARDEN_I){
+    if (!bredGreeted){ showToast('🍞 QA: meeting Bred', 'ending cutscene'); startBredCutscene(); }
+    return;
+  }
+  if (bodies[curI].missionDone){ showToast('✅ QA: mission already done', 'aim and leap to the next world'); return; }
+  qaGiveNext();
+}
 addEventListener('keydown', (e) => {
-  if ((e.key === 'p' || e.key === 'P') && state === 'walk') qaGiveNext();
+  if ((e.key === 'p' || e.key === 'P') && !e.repeat) qaSkip();
 });
 
 /* ---------- beanie: real rigged Blender model (game-assets/beanie/beanie.glb) ----------
@@ -5678,8 +5743,8 @@ let state = 'intro';       // intro | walk | fly | talk | doodlesreunion | percy
 // conversation ever opened.
 let introLocked = false;
 const visitedWorlds = new Array(WORLD_DEFS.length).fill(false);
-// Session-only discovery: reloading starts a fresh trial with every future
-// destination secret again. No localStorage or cookie is used.
+// Worlds whose names she has discovered. Saved with her progress (see save &
+// resume), so a resumed journey keeps names she has already seen.
 const discoveredWorlds = new Set();
 const keys = {};
 // Slowed from 12.0 per request ("she moves too fast, no sense of weight") -
@@ -5905,7 +5970,12 @@ function updateTalkCam(dt){
   const rawSubjectObj = beanieFocus ? her : dialog.npcObj;
   const subjectObj = dialogueVisualObject(rawSubjectObj, beanieFocus);
   const distanceObj = subjectObj !== rawSubjectObj ? rawSubjectObj : null;
-  const frame = dialogueSubjectFrame(subjectObj, subject, up, beanieFocus ? 4.1 : 1.8, beanieFocus ? 0.62 : 0.68, distanceObj);
+  // Rachel (Beanie) and Bred are the two humans. Their lines get a closer,
+  // upper-body shot centred near the face; the old full-body framing left a
+  // lot of empty background around them.
+  const isHuman = beanieFocus || !!(worldRefs.garden && dialog.npcObj === worldRefs.garden.bred);
+  const frame = dialogueSubjectFrame(subjectObj, subject, up, beanieFocus ? 4.1 : 1.8,
+    isHuman ? 0.7 : 0.68, distanceObj);
   const subjectHeight = frame.height;
   // Genshin-like upper-body framing. Small characters such as pigeons get an
   // actually close camera rather than inheriting Beanie's much larger scale.
@@ -5923,7 +5993,9 @@ function updateTalkCam(dt){
   const isChippy = !!(worldRefs.books && dialog.npcObj === worldRefs.books.chippy);
   const closeDistance = (!beanieFocus && isChippy)
     ? Math.max(1.7, Math.min(4.5, subjectHeight*0.95 + 0.7))
-    : Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6));
+    : isHuman
+      ? Math.max(2.4, Math.min(5.6, subjectHeight*1.0 + 1.4))
+      : Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6));
   // Rescale camFill for this frame's actual shooting distance - see the
   // constants' comment above. Small subjects (pigeons) sit at the 1.9 floor,
   // furthest from camFill's tuned range, so they're what gets hit hardest
@@ -6457,7 +6529,7 @@ function startBredGreet(){
   bredGreeted = true;
   // reuniting with Bred earns the Garden page's keepsake sticker (quietly —
   // no toast mid-cutscene; the whole ending IS the "met Bred" moment)
-  metFriends.add('bred');
+  metFriends.add('bred'); saveProgress();
   if (journalPanelEl.classList.contains('show')) renderJournalPage();
   her.userData.moving = false;
   const g = bodies[GARDEN_I];
@@ -6684,7 +6756,7 @@ function startBredCutscene(){
   if (bredG.parent !== scene) scene.attach(bredG);
   her.userData.moving = false;
   bredGreeted = true;                 // consume the endgame greet trigger (this IS the reunion now)
-  metFriends.add('bred');             // reaching Bred earns the Garden keepsake sticker
+  metFriends.add('bred'); saveProgress();   // reaching Bred earns the Garden keepsake sticker
   if (journalPanelEl.classList.contains('show')) renderJournalPage();
   const up = herUp(new THREE.Vector3());
   const fwd = herFwd(new THREE.Vector3());     // Beanie faces this way; Bred stands far along it, facing back
@@ -6841,14 +6913,14 @@ function updateBredCutscene(dt){
   } else if (bc.phase === 'loveTalk'){
     // how much they missed each other, and how much they love each other
     bredG.quaternion.copy(faceHer); applySway(); heartsAboveHeads(bc, sdt); updatePinkSky(1);
-    framePair(5.0, 1.5, Math.sin(bc.t*0.16 + 1)*0.6, 1.7);   // back down onto their faces for the love confession
+    framePair(3.7, 1.45, Math.sin(bc.t*0.16 + 1)*0.4, 1.35);   // in close on their faces and shoulders for the love confession
     if (cutsceneSayTick(bc, sdt)){ bc.phase='letter'; bc.t=0;
       bc.letterStage='say'; cutsceneSayStart(bc, CUT_LETTER_LINE); }
   } else if (bc.phase === 'letter'){
     // Bred says his line, then a letter floats from his hand over into hers
     bredG.quaternion.copy(faceHer); applySway(); updatePinkSky(1);
     if (bc.letterStage === 'say'){
-      framePair(4.2, 1.45, 0);
+      framePair(3.5, 1.4, 0, 1.25);   // upper bodies while he talks
       if (cutsceneSayTick(bc, sdt)){
         bc.letterStage='hand'; bc.t=0;
         bc.letter = makeLetterProp(); bc.letter.scale.setScalar(1.5); scene.add(bc.letter);
@@ -7224,6 +7296,7 @@ function arrive(bi){
   for (let i = 0; i < 9; i++)
     spawnEphemeral(new THREE.Mesh(sparkGeo, sparkMat), her.position,
       randDir().multiplyScalar(2.5).addScaledVector(herUp(V()), 2), 0.8, 4);
+  saveProgress();
 }
 
 /* ---------- generic NPC dialogue ----------
@@ -7726,9 +7799,10 @@ function updateTheEnd(dt){
 addEventListener('keydown', (e) => {
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
   keys[e.key] = true;
+  if ((e.key === 'n' || e.key === 'N') && state === 'intro' && hasResume){ beginFromTitle(true); return; }
   if ((e.key === '1' || e.key === '2') && state === 'talk' && chooseDialogByKey(+e.key - 1)) return;
   if (e.key === ' ' || e.key === 'Enter'){
-    if (state === 'intro') startJourney();
+    if (state === 'intro') beginFromTitle(false);
     else if (state === 'talk'){ if (!chooseDialogByKey(0)) advanceDialog(); }
     else if (state === 'landing') finalizeLanding();
     else if (state === 'walk'){
@@ -7775,7 +7849,15 @@ addEventListener('keydown', (e) => {
   }
 });
 function qaWarp(i){
+  // A number-key warp skips missions, so progress after one is not the
+  // player's own: stop saving for the rest of this session. Resume reuses this
+  // same landing path with `resuming` set.
+  if (!resuming) saveSuspended = true;
   if (state === 'intro') startJourney();                // reveal HUD / start audio first
+  // Chicago's opening holds her still until the letter is read. A warp in the
+  // middle of that beat dismissed the messenger but left the hold on, so she
+  // landed on the next world unable to walk.
+  introLocked = false;
   // A number shortcut is an immediate QA reset, so no dialogue UI or choice
   // card may survive into the destination world's landing sequence.
   dialogEl.classList.add('hidden');
@@ -7806,7 +7888,7 @@ function qaWarp(i){
   const faceTo = b.chainNext != null ? bodies[b.chainNext].center : b.center.clone().add(arbitraryPerp(n));
   orientation.copy(quatFromBasis(n, tangentToward(p, n, faceTo)));
   startLandingSequence(i);
-  landing.autoContinue = true;
+  landing.autoContinue = !resuming;
 }
 
 function resetEmeraldMeadowForQA(){
@@ -8326,10 +8408,13 @@ function setMission(html){
 }
 const bookpopEl = document.getElementById('bookpop');
 let bookpopTimer = null;
-function showBookPop(color, title){
+function showBookPop(color, title, cover){
   const hex = '#' + color.toString(16).padStart(6, '0');
-  document.getElementById('bookpopCover').style.background =
-    `linear-gradient(135deg, ${hex}, ${hex}cc)`;
+  // Show the real cover in the popup, with the old colour block underneath
+  // as a fallback while the image loads.
+  document.getElementById('bookpopCover').style.background = cover
+    ? `url("${cover}") center / cover no-repeat, ${hex}`
+    : `linear-gradient(135deg, ${hex}, ${hex}cc)`;
   document.getElementById('bookpopTitle').textContent = `“${title}”`;
   document.getElementById('bookpopCount').textContent =
     `${booksQuest.got} of ${booksQuest.need} for Chippy`;
@@ -8434,7 +8519,7 @@ function dismissChicagoMessenger(){
 }
 
 addEventListener('click', () => {
-  if (state === 'intro') startJourney();
+  if (state === 'intro') beginFromTitle(false);
   else if (state === 'landing') finalizeLanding();
 });
 function startJourney(){
@@ -8597,10 +8682,9 @@ const STICKER_FILES = {
 const STICKER_LABELS = { chippy:'Chippy', bbak:'bbak', percy:'Percy', vanessa:'Vanessa',
   nibbles:'Nibbles', alfred:'Alfred', sam:'Sam', sunny:'Sunny', otto:'Otto', mochi:'Mochi',
   buckle:'Buckle', doodles:'Doodles', bred:'Beanie & Bred',
-  // same titles as GIFT_TITLES in buildBooks() (function-local there, so
-  // duplicated here rather than shared across scopes)
-  book1:'Knits for Cold Cities', book2:'Pigeons: A Love Story', book3:'The Deep Blue: a Whale Tale',
-  book4:'A Field Guide to Cucumbers', book5:'Percy the Brave',
+  // the real titles of Chippy's five gift books (BOOK_TITLES)
+  book1:BOOK_TITLES[0], book2:BOOK_TITLES[1], book3:BOOK_TITLES[2],
+  book4:BOOK_TITLES[3], book5:BOOK_TITLES[4],
   cucumber:'Cucumber', boba:'Boba', burger:'Burger', icecream:'Ice Cream', pizza:'Pizza',
   fries:'Fries', popsicle:'Popsicle', donut:'Donut', cake:'Cake',
   percyDuo:'Beanie & Percy', bredCold:'Bundled Up', bredNap:'Nap Time', family:'Family', friends:'Friends' };
@@ -8792,8 +8876,8 @@ function renderScrapbookCollage(collage, items, page, seed){
     }
   });
 }
-// In-memory only, on purpose - the journal is meant to reset to empty on
-// every reload/restart, not persist across sessions.
+// Collected stickers. Saved with the rest of her progress (see save & resume);
+// "N to start over" on the title screen clears it.
 let metFriends = new Set();
 let journalPageIndex = 0;
 // Shared by meetFriend() (NPCs - gets its own toast, see below) and item
@@ -8804,6 +8888,7 @@ function earnSticker(key){
   if (!STICKER_FILES[key] || metFriends.has(key)) return false;   // only the first time earns the sticker
   metFriends.add(key);
   if (journalPanelEl.classList.contains('show')) renderJournalPage();
+  saveProgress();
   return true;
 }
 function meetFriend(key){
@@ -9014,6 +9099,59 @@ document.getElementById('journalBook').addEventListener('click', (e) => {
 journalZoomCloseEl.addEventListener('click', () => journalZoomEl.classList.remove('show'));
 journalZoomEl.addEventListener('click', (e) => { if (e.target === journalZoomEl) journalZoomEl.classList.remove('show'); });
 
+/* ---------- save & resume ----------
+   A gift opened once should survive a closed tab. Saved: the world she has
+   reached, her stickers, and which worlds she has visited and discovered.
+   Written on every world arrival, every new sticker, and when the page is
+   hidden or closed. Resuming lands her at the START of the saved world through
+   the normal landing sequence, with every earlier mission done. Progress inside
+   a world (3 of 5 books) is deliberately not saved, so a world's props and its
+   quest state can never disagree.
+   Never saved: automated/QA sessions (?qa=..., navigator.webdriver), and the
+   rest of any session where a number-key warp was used, so testing on her
+   laptop cannot overwrite her real progress. */
+const SAVE_KEY = 'beanie-bred-save-v1';
+const SAVE_DISABLED = QA_AUDIO_MUTED;
+let saveSuspended = false;
+let resuming = false;
+function loadProgress(){
+  try {
+    const sv = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (sv && sv.v === 1 && Number.isInteger(sv.world) && sv.world >= 0 && sv.world < WORLD_DEFS.length) return sv;
+  } catch (err) {}
+  return null;
+}
+function saveProgress(){
+  if (SAVE_DISABLED || saveSuspended || resuming || state === 'intro') return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v:1, world:curI, stickers:[...metFriends],
+      visited:visitedWorlds.flatMap((seen, i) => seen ? [i] : []),
+      discovered:[...discoveredWorlds], savedAt:Date.now() }));
+  } catch (err) {}                                  // private mode / storage full: play on unsaved
+}
+function clearProgress(){ try { localStorage.removeItem(SAVE_KEY); } catch (err) {} }
+const savedProgress = SAVE_DISABLED ? null : loadProgress();
+const hasResume = !!savedProgress && (savedProgress.world > 0 || (savedProgress.stickers || []).length > 0);
+if (hasResume){
+  document.getElementById('pressSpace').innerHTML =
+    'press SPACE to continue<span id="startOver">or press N to start over</span>';
+}
+function beginFromTitle(fresh){
+  if (state !== 'intro') return;
+  if (!hasResume || fresh){ if (fresh) clearProgress(); startJourney(); return; }
+  const sv = savedProgress;
+  for (const k of sv.stickers || []) if (STICKER_FILES[k]) metFriends.add(k);
+  for (const i of sv.visited || []) if (i >= 0 && i < visitedWorlds.length) visitedWorlds[i] = true;
+  for (const i of sv.discovered || []) discoveredWorlds.add(i);
+  // Chicago's only mission is the letter, so a Chicago save replays it.
+  if (sv.world === 0){ startJourney(); return; }
+  resuming = true;
+  try { qaWarp(sv.world); } finally { resuming = false; }
+}
+addEventListener('pagehide', saveProgress);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
+
 /* ---------- shooting stars ---------- */
 let shootT = 5;
 // Shared: spawnEphemeral clones the material and disposes only that clone, so
@@ -9218,6 +9356,7 @@ window.__world = {
   get state(){ return state; },
   get body(){ return bodies[curI].name; },
   get bodyIndex(){ return curI; },
+  get landingPhase(){ return landing ? landing.phase+":"+landing.t.toFixed(2)+":"+landing.autoContinue : null; },
   // deterministically advance the running Bred cutscene by `sec` seconds of
   // sim time (fixed dt), then render one frame - lets a hidden-tab tester step
   // through beats without relying on real-time RAF.
@@ -9229,6 +9368,7 @@ window.__world = {
     return this.bredWaveDebug ? this.bredWaveDebug() : 'stepped';
   },
   get visited(){ return [...visitedWorlds]; },
+  bredPhase(){ return bredCutscene ? bredCutscene.phase : null; },
   // Which movement keys the game currently believes are held down. A key that
   // is still listed here while nobody is touching the keyboard is the "she
   // walks off on her own" bug - see clearHeldKeys().
@@ -9434,8 +9574,10 @@ window.__world = {
     const rawSubjectObj = beanieFocus ? her : dialog.npcObj;
     const subjectObj = dialogueVisualObject(rawSubjectObj, beanieFocus);
     const distanceObj = subjectObj !== rawSubjectObj ? rawSubjectObj : null;
-    const frame = dialogueSubjectFrame(subjectObj, subject, up, beanieFocus ? 4.1 : 1.8, beanieFocus ? 0.62 : 0.68, distanceObj);
-    const closeDistance = Math.max(3.6, Math.min(8, frame.height*1.6 + 1.6));
+    const isHuman = beanieFocus || !!(worldRefs.garden && dialog.npcObj === worldRefs.garden.bred);
+    const frame = dialogueSubjectFrame(subjectObj, subject, up, beanieFocus ? 4.1 : 1.8, isHuman ? 0.7 : 0.68, distanceObj);
+    const closeDistance = isHuman ? Math.max(2.4, Math.min(5.6, frame.height*1.0 + 1.4))
+      : Math.max(3.6, Math.min(8, frame.height*1.6 + 1.6));
     return { beanieFocus, height: +frame.height.toFixed(3), closeDistance: +closeDistance.toFixed(3) };
   },
   herMaterialsDebug(){
@@ -9596,6 +9738,26 @@ window.__world = {
     glowing: !!(g.beacon && g.beacon.visible),
     pos: g.holder.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)) })) : null; },
   booksQuest(){ return { ...booksQuest }; },
+  // debug-only: freeze and frame gift book i straight-on, to check its cover art
+  faceGiftBook(i, dist = 5, cull = false){
+    const gb = worldRefs.books && worldRefs.books.giftBooks[i]; if (!gb) return null;
+    const spinner = gb.holder.children[0];
+    const c = spinner.getWorldPosition(new THREE.Vector3());
+    const up = c.clone().sub(bodies[curI].center).normalize();
+    let side = new THREE.Vector3(1,0,0).cross(up);
+    if (side.lengthSq() < 1e-6) side.set(0,0,1).cross(up);
+    side.normalize();
+    camera.position.copy(c).addScaledVector(side, dist).addScaledVector(up, 0.3);
+    camera.up.copy(up);
+    camera.lookAt(c);
+    spinner.up.copy(up);
+    spinner.lookAt(camera.position);
+    spinner.updateMatrixWorld(true);
+    if (cull) updateFarSideCull();
+    debugFreeze = true;
+    renderScene();
+    return true;
+  },
   plazaInfo(){ const h = plazaTargetHolder(); return {
     phase: plazaQuest.phase, step: plazaQuest.step, missionDone: bodies[PIGEON_I].missionDone,
     percyPos: percyWorldPos(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)),

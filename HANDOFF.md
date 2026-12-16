@@ -19,7 +19,7 @@ The player walks on small spherical planets, completes one gentle mission per wo
 | # | World | Mission | Title font |
 |---|-------|---------|------------|
 | 0 | Chicago | A messenger pigeon lands and reads Bred's letter, then hands over the journal. The first leap unlocks after the letter. | Oswald |
-| 1 | Main Stacks | Find Chippy napping on books and bring him 5 gift books (The Giver, The Odyssey, The Picture of Dorian Gray, Thinking Fast and Slow, The Life-Changing Magic of Tidying Up). | Playfair Display |
+| 1 | Main Stacks | Find Chippy napping on books and bring him 5 gift books (The Giver, The Odyssey, Love That Dog, Thinking Fast and Slow, The Life-Changing Magic of Tidying Up). | Playfair Display |
 | 2 | Emerald Meadow, revealed as Cucumber Meadow | Cool down bbak the polar bear. He rejects 4 treats, hints at cucumbers, the green ring is revealed to be cucumbers, and she brings him the glowing cucumber. A sheep flock grazes here. | Comfortaa |
 | 3 | Pigeon Plaza | Help Percy find his lost friend. Seven decoys appear one at a time (Vanessa, Nibbles, Alfred, Sunny, Otto, Mochi, Buckle), then Percy's "1690, starts with D" hint leads to Doodles the dodo. After the reunion Percy grows and flies her onward. | Bungee |
 | 4 | The Garden | Bred notices her, waves, walks over and hands her a letter (the birthday card). Closing it leads to the THE END orbit shot. | Cormorant Garamond |
@@ -77,7 +77,17 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 ---
 
-## 3. Current state as of 2026-12-04
+## 3. Current state as of 2026-12-16
+
+### 2026-12-16 session
+
+- The ending now shows Justin's real 1-year card as photos (`game-assets/letter/cover.jpg` and `inside.jpg`), opening like a book. This came from a separate session (commit `5117d68`); `CONFIG.cardMessage` no longer exists.
+- Fixed: a number-key warp made while Chicago's letter was playing left `introLocked` on, so Beanie landed on the next world and could not walk. `qaWarp()` now clears it.
+- New QA skip key **P**. One press moves the game one step forward: a conversation jumps to its end (first reply at each choice, normal completion callback), a landing or notice beat ends, Chicago's letter is marked read, the Garden starts the ending cutscene, and the quest worlds take the next quest step (`qaGiveNext()`). See `qaSkip()`.
+- Gift books: `books/thinking.png` was a Git LFS pointer, so that book was a blank block. The five books are now `BOOK_TITLES` / `BOOK_COVERS` (The Giver, The Odyssey, Love That Dog, Thinking Fast and Slow, Tidying Up), built as upright portrait books so covers are no longer stretched or turned. The "collected" popup shows the real cover, and the journal stickers use the real titles. `books/*` is exempt from LFS.
+- Dialogue camera: Rachel's lines (and Bred's, if he ever uses the dialogue system) get a closer upper-body shot. The ending's love-talk and letter beats are framed closer too.
+- Debug hooks added: `landingPhase`, `bredPhase()`, `faceGiftBook(i, dist, cull)`.
+
 
 ### Branches
 
@@ -110,7 +120,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 - Resolved on 2026-12-04: Pigeon Plaza draw calls (3,190 to about 750) and Garden triangles (2.77M to about 705k). See the ROADMAP entry for the causes.
 - Frame rate on a real laptop has not been measured since the performance work. Only the budget counts above are verified.
-- There is no save or resume. The code states that no localStorage is used, so closing the tab mid-journey restarts the game.
+- Resolved on 2026-12-04: save and resume. Progress is saved to localStorage (`beanie-bred-save-v1`) on every world arrival, every new sticker, and when the page is hidden. The title screen then offers "press SPACE to continue" or "N to start over". Resuming lands at the start of the saved world; progress inside a world is not saved. Saving is off for `?qa=` and automation sessions and for the rest of any session that used a number-key warp.
 - Beanie has no true sitting pose. `sit(true)` holds Idle on the title screen and during the Percy mount.
 - Bred is now a rigged model (`game-assets/bred/bred_anim.glb` with Wave, Idle and Walk clips). Older notes describing an unrigged Bred with a whole-body bob are out of date.
 - Deferred items from the July 17 design review: A1 camera-occlusion fade, A2 and A4 Garden bloom and faceted geometry, A5 ring edge-on softening, A6 Pigeon Plaza contrast, A7 Chicago far-side dressing, B2 mission-banner hide audit, B3 landing UI sequencing, C2 sticker reachability audit, C3 letter and notebook props, C5 fall-cutscene pacing and C6 cross-world sound cohesion. B7 (keyboard dialogue choices) was completed in December.
@@ -120,12 +130,13 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 ## 4. Next steps, in priority order
 
-1. **Card message review by Justin.** `CONFIG.cardMessage` near line 635 of `index.html` holds the birthday card text. It is the only content that only Justin can write. Confirm it is final.
-2. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
-3. **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
-4. **A-tier visual polish** from the July 17 review list in section 3 (A3, the flower blocking the ending camera, is done).
-5. If Emerald Meadow ever needs headroom, its 60 sheep could get the same merged-mesh treatment as the pigeons.
-6. Optional juice items in `references/Documentation/JUICE_BACKLOG.md`.
+1. ~~**Card message review by Justin.**~~ Done on 2026-12-14: the ending shows photos of his real card.
+2. **Confirm the fifth gift book.** Love That Dog replaced The Picture of Dorian Gray on 2026-12-16. If Dorian should stay instead, change one entry in `BOOK_TITLES` and `BOOK_COVERS` (`books/dorian.jpg` is still in the repo).
+3. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
+4. ~~**Save and resume**~~ Done on 2026-12-04. Formerly: **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
+5. **A-tier visual polish** from the July 17 review list in section 3 (A3, the flower blocking the ending camera, is done).
+6. If Emerald Meadow ever needs headroom, its 60 sheep could get the same merged-mesh treatment as the pigeons.
+7. Optional juice items in `references/Documentation/JUICE_BACKLOG.md`.
 
 Before starting any large feature (save system, avatar changes, new cutscenes), confirm scope with Justin first. The docs repeat this rule for the rigged avatar work in particular.
 
@@ -152,7 +163,7 @@ Then open `http://localhost:8788/?qa=claude`. The `?qa=claude`, `?qa=codex` or `
 
 ### Useful debug surface (`window.__world`, defined near the end of `index.html`)
 
-`start()`, `goto(i)`, `gotoPercy()`, `gotoCouch()`, `standNear(...)`, `frameSubject(...)`, `framePoint(x,y,z,planetCenter,dist)`, `freeze(bool)`, `clearIntroLock()`, `setMissionDone(...)`, `bgmDebug()`, `percyFlyDebug()`, `heldKeys()`, `perf(ms)`, `triBreakdown(top, byGeo)`, `state`, `pos()`. Number keys 1 to 5 in game warp to each world and clear mission gates.
+`start()`, `goto(i)`, `gotoPercy()`, `gotoCouch()`, `standNear(...)`, `frameSubject(...)`, `framePoint(x,y,z,planetCenter,dist)`, `freeze(bool)`, `clearIntroLock()`, `setMissionDone(...)`, `bgmDebug()`, `percyFlyDebug()`, `heldKeys()`, `perf(ms)`, `triBreakdown(top, byGeo)`, `state`, `pos()`. Number keys 1 to 5 in game warp to each world and clear mission gates. P skips one step forward (see section 3).
 
 ### Where things live in `index.html`
 
@@ -190,6 +201,7 @@ These were previously kept in the old account's local "gotchas" memory file, whi
 - **Visibility.** The game, the world LOD and the conversation stage all write `.visible`. Far-side culling uses layers instead. Do not add a fourth `.visible` writer.
 - **Layers do not inherit.** three.js tests layers per object and always draws a Group's children, so anything put on a layer must be put there mesh by mesh.
 - **Planet-wide instanced fields** must go through `InstancedChunks`, or they can never be culled. It keeps `setMatrixAt`, `setColorAt` and the original indices.
+- **Save and resume** lives in the `save & resume` section near the shooting stars. Anything new that counts as progress across worlds should be added to `saveProgress()` and restored in `beginFromTitle()`. Testing with number keys never overwrites a save.
 - **Shared pigeon geometry.** `plushPigeon()` shares cached geometry and materials across every pigeon. Never dispose or recolour a pigeon's parts in place.
 - **Blender export.** The glTF exporter bakes the edit-bone rest pose when no action is assigned. Bake the intended default pose into a real action before exporting a rigged character.
 - **Arm "fixes".** Do not rotate UpperArmL/R to fix an arm swing without checking from the normal follow camera. Three such attempts were reverted.
@@ -205,7 +217,7 @@ These were previously kept in the old account's local "gotchas" memory file, whi
 
 | Document says | Code or history says |
 |---------------|---------------------|
-| STORYLINE: journal progress persists through localStorage. | `index.html` line 5575 states that no localStorage or cookie is used. There is currently no persistence. |
+| STORYLINE: journal progress persists through localStorage. | True again since 2026-12-04, as part of save and resume (stickers, visited and discovered worlds, current world). |
 | STORYLINE: the Garden kiss cutscene is not built and the finale is a heart burst. | ROADMAP (July 16 and later) shows a built greeting cutscene: notice, wave, walk, letter handoff, then THE END. There is no kiss. |
 | STORYLINE: the Garden couch holds Bred, Percy, Chippy and bbak. | bbak stays on Cucumber Meadow; only Chippy and Percy sit on the couch. |
 | STORYLINE: the Garden is the only world with birthday music. | Audio now uses two Uppbeat tracks as described in `CLAUDE.md`. |

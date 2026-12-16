@@ -56,7 +56,8 @@ new friend!" toast shows that character's real sticker artwork (from the
 `stickers/` folder) and adds it to the journal; meeting them again never
 re-triggers it. The journal button opens a grid of every collected sticker
 (uncollected ones show as a `?` placeholder) with a running count. Progress
-persists across page reloads via localStorage.
+persists across page reloads via localStorage as part of save and resume
+(2026-12-04); "N to start over" on the title screen clears it.
 
 ## World 2 — Main Stacks
 *(renamed from "Book Stacks" — this is the old library where Bred and
