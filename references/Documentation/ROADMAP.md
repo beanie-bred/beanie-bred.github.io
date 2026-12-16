@@ -1,4 +1,9 @@
 # ROADMAP
+- [x] **Garden ending polish and Genshin-style dialogue shots** (2026-12-16, second batch).
+      - Rachel keeps her winter outfit in the Garden (`USE_SUMMER_OUTFIT = false`; the summer model is no longer loaded). All Garden behavior is unchanged.
+      - The friends' beat no longer spawns duplicate bbak, Percy and Chippy. The ones already on the couch hop in place and turn toward the couple.
+      - The reunion happens at least 8.5 units from the couch, with Bred waving from the side away from it, so the couch no longer blocks the two-shots.
+      - Human dialogue shots (Rachel, and Bred if he speaks in dialogue) are a Genshin-style close-up: head near the top edge, framed down to the chest.
 - [x] **QA skip key, warp fix, real book covers, closer dialogue shots** (2026-12-16).
       - Number-key warps no longer strand Beanie: a warp made during Chicago's letter left the letter's movement lock on.
       - P is a QA skip key: it finishes the current conversation, landing or notice beat, marks Chicago's letter read, starts the Garden ending, or takes the next quest step on Main Stacks, Emerald Meadow and Pigeon Plaza.

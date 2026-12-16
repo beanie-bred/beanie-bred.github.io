@@ -87,6 +87,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 - Gift books: `books/thinking.png` was a Git LFS pointer, so that book was a blank block. The five books are now `BOOK_TITLES` / `BOOK_COVERS` (The Giver, The Odyssey, Love That Dog, Thinking Fast and Slow, Tidying Up), built as upright portrait books so covers are no longer stretched or turned. The "collected" popup shows the real cover, and the journal stickers use the real titles. `books/*` is exempt from LFS.
 - Dialogue camera: Rachel's lines (and Bred's, if he ever uses the dialogue system) get a closer upper-body shot. The ending's love-talk and letter beats are framed closer too.
 - Debug hooks added: `landingPhase`, `bredPhase()`, `faceGiftBook(i, dist, cull)`.
+- Later the same day: Rachel wears the winter outfit in the Garden (`USE_SUMMER_OUTFIT` in `index.html`), the ending's cheering friends are the couch's own bbak, Percy and Chippy (no duplicates), the reunion is staged at least 8.5 units from the couch, and human dialogue uses a Genshin-style head-to-chest close-up.
 
 
 ### Branches
