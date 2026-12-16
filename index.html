@@ -456,20 +456,20 @@
   .env-hint{font-size:15px;color:#fff;animation:bob 1.8s ease-in-out infinite;
     text-shadow:0 1px 8px rgba(0,0,0,.5)}
   @keyframes bob{50%{transform:translateY(-5px)}}
-  #cardStage .card{background:linear-gradient(#fffdf8,#fff4ec);color:var(--ink);border-radius:22px;
-    padding:42px 38px 30px;max-width:440px;width:88vw;text-align:center;
-    box-shadow:0 20px 60px rgba(0,0,0,.45),0 0 0 8px rgba(255,255,255,.1);
-    animation:cardIn .8s cubic-bezier(.2,1.4,.4,1)}
+  #cardStage{display:flex;flex-direction:column;align-items:center;gap:14px;animation:cardIn .8s cubic-bezier(.2,1.4,.4,1)}
+  /* the open spread is 2000x1369; closed, only its right half (the cover) shows, centered */
+  #book{position:relative;width:min(94vw,112vh);aspect-ratio:2000/1369;perspective:2400px;
+    transform:translateX(-25%);transition:transform 1.2s ease;cursor:pointer}
+  #book.open{transform:none;cursor:default}
+  #bookInside{position:absolute;inset:0;width:100%;height:100%;border-radius:4px;
+    clip-path:inset(0 0 0 50%);transition:clip-path .6s ease .55s;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  #book.open #bookInside{clip-path:inset(0)}
+  #bookCover{position:absolute;left:50%;top:0;width:50%;height:100%;object-fit:cover;border-radius:4px;
+    transform-origin:left center;backface-visibility:hidden;transition:transform 1.2s ease;
+    box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  #book.open #bookCover{transform:rotateY(-180deg)}
+  #cardStage .card{background:none;box-shadow:none;padding:0}
   @keyframes cardIn{from{transform:translateY(50px) scale(.85);opacity:0}}
-  .card h1{font-family:"Snell Roundhand","Apple Chancery","Segoe Script","Brush Script MT",cursive;
-    font-weight:400;font-size:clamp(28px,6vw,40px);color:#e8547c;margin-bottom:18px;line-height:1.15}
-  #cardText{font-family:Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.7;
-    white-space:pre-wrap;text-align:left;min-height:150px;color:#43364f}
-  #caret{display:inline-block;width:2px;height:1em;background:#e8547c;vertical-align:-2px;
-    animation:blink .8s steps(1) infinite;margin-left:1px}
-  @keyframes blink{50%{opacity:0}}
-  .sig{font-family:"Snell Roundhand","Apple Chancery",cursive;font-size:24px;color:#b8465f;
-    text-align:right;margin-top:16px}
   #replayBtn{margin-top:12px;border:none;cursor:pointer;padding:11px 26px;border-radius:999px;
     font-size:14px;color:#fff;background:linear-gradient(135deg,#ff8fae,#e8547c);
     box-shadow:0 4px 14px rgba(232,84,124,.4);transition:transform .2s}
@@ -580,10 +580,13 @@ window.addEventListener('error', function(e){
     <div class="env-hint">a card is waiting for you… click to open 💌</div>
   </div>
   <div id="cardStage" class="hidden">
+    <!-- Justin's real handwritten card: the cover flips open like a book onto the inside spread -->
+    <div id="book">
+      <img id="bookInside" src="game-assets/letter/inside.jpg" alt="Justin's handwritten letter to Rachel">
+      <img id="bookCover" src="game-assets/letter/cover.jpg" alt="card cover">
+    </div>
+    <div class="env-hint" id="bookHint">click the card to open it 💌</div>
     <div class="card">
-      <h1 id="cardTitle">Happy Birthday</h1>
-      <div id="cardText"><span id="typed"></span><span id="caret"></span></div>
-      <div class="sig" id="cardSig"></div>
       <button id="closeCardBtn" class="hidden">💛 &nbsp;close the letter</button>
       <!-- replay lives on the THE END screen ("click to play again") now; the
            letter's only action is to close it, which plays THE END -->
@@ -638,20 +641,10 @@ const CONFIG = {
   herName:  'Rachel 🐰',
   herNick:  'Beanie',
   yourName: 'Bred 🍞',
-  cardMessage:
-`You made it, through the gray little city, the wobbly book towers, the flying cucumbers, and roughly four hundred pigeons.
-
-Every world in this little universe is something you love. But you are the world I love.
-
-Percy, Chippy and I are so glad you're finally here.
-
-Happy birthday, my Beanie. 🤍`,
 };
 /* ═══════════════════════════════════════ */
 
 document.title = GAME_TITLE;
-document.getElementById('cardTitle').textContent = `Happy Birthday, ${CONFIG.herName} ❤️`;
-document.getElementById('cardSig').textContent = `${CONFIG.yourName}`;
 
 /* ---------- renderer / scene ---------- */
 let renderer, rendererErr;
@@ -8537,23 +8530,17 @@ envelope.addEventListener('click', () => {
   setTimeout(() => {
     document.getElementById('envelopeStage').classList.add('hidden');
     document.getElementById('cardStage').classList.remove('hidden');
-    typeMessage();
     floatHearts();
   }, 750);
 });
-function typeMessage(){
-  const targetEl = document.getElementById('typed');
-  const msg = CONFIG.cardMessage;
-  let i = 0;
-  const iv = setInterval(() => {
-    targetEl.textContent = msg.slice(0, ++i);
-    if (i >= msg.length){
-      clearInterval(iv);
-      document.getElementById('caret').style.display = 'none';
-      document.getElementById('closeCardBtn').classList.remove('hidden');
-    }
-  }, 26);
-}
+const book = document.getElementById('book');
+book.addEventListener('click', () => {
+  if (book.classList.contains('open')) return;
+  book.classList.add('open');
+  playChime();
+  document.getElementById('bookHint').classList.add('hidden');
+  setTimeout(() => document.getElementById('closeCardBtn').classList.remove('hidden'), 1800);
+});
 document.getElementById('closeCardBtn').addEventListener('click', () => {
   cardOverlay.classList.add('hidden');
   startTheEnd();
