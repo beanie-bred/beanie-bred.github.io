@@ -174,7 +174,7 @@
   .jcollage{position:relative;flex:1;width:100%;min-height:0}
   /* one small signature emoji per page, tucked in a corner */
   .jdoodle{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot));
-    opacity:.28;pointer-events:none;line-height:1}
+    opacity:.28;pointer-events:none;line-height:1;z-index:0}
   .jsticker{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot))}
   .jsticker img{width:100%;height:100%;object-fit:contain;display:block}
   .jsticker.got img{filter:drop-shadow(0 5px 7px rgba(0,0,0,.22))}
@@ -5900,7 +5900,14 @@ function followCam(dt, pos, up, fwd, dist, snap=false, heightMul=1){
   camUp.lerp(up, snap ? 1 : 1 - Math.exp(-3*dt)).normalize();
   camera.position.copy(camPos);
   camera.up.copy(camUp);
-  camera.lookAt(cC.copy(pos).addScaledVector(up, 1.5));
+  // Dragging the view low (negative pitch) should let her look UP into the
+  // sky. Aiming at her head from a camera kept above the ground always
+  // pointed the view downward, so a world sitting on her horizon (Pigeon
+  // Plaza from Emerald Meadow is under 2 degrees up) could only just be
+  // locked at one extreme camera angle. Raise the look point as the camera
+  // drops, so the low view tilts level and then up past the horizon.
+  const lookLift = state === 'walk' ? Math.max(0, -camPitch - 0.15) * dist * 1.6 : 0;
+  camera.lookAt(cC.copy(pos).addScaledVector(up, 1.5 + lookLift));
 }
 /* Conversation camera: a fixed screen direction. Beanie stands screen-LEFT
    and faces screen-RIGHT; the NPC stands screen-RIGHT and faces screen-LEFT.
@@ -5916,7 +5923,7 @@ function enterConversationStage(npcObj, extraVisible=[], stageExtras=[]){
   const originalNpcWorld = npcObj.getWorldPosition(new THREE.Vector3());
   const toward = tangentToward(her.position, up, originalNpcWorld);
   const base = b.group.children[0];
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), mat(b.col, { roughness:0.95 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(b.col, { roughness:0.95 }));   // big enough that its edge never shows, even in the higher group shots
   floor.position.copy(her.position).addScaledVector(up, -0.015);
   floor.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), up);
   floor.receiveShadow = true;
@@ -5955,8 +5962,12 @@ function enterConversationStage(npcObj, extraVisible=[], stageExtras=[]){
   // a flat plane. Measure how far the NPC actually reaches below the floor
   // along the surface normal, and lift it clear by exactly that much.
   npcObj.updateWorldMatrix(true, true);
+  // Only Chippy needs this (his anchor owns the book stack). The loaded bird
+  // models report bounding boxes that reach well below their feet, so the
+  // same lift floated Percy about 0.8 units off the floor in mid-air.
   const npcBox = new THREE.Box3().setFromObject(npcObj);
-  if (!npcBox.isEmpty()){
+  const isChippyAnchor = !!(worldRefs.books && npcObj === worldRefs.books.chippy);
+  if (isChippyAnchor && !npcBox.isEmpty()){
     const floorH = her.position.dot(up) - 0.015;
     let lowest = Infinity;
     for (const cx of [npcBox.min.x, npcBox.max.x])
@@ -8888,8 +8899,17 @@ document.getElementById('closeCardBtn').addEventListener('click', () => {
   cardOverlay.classList.add('hidden');
   startTheEnd();
 });
+// Playing again after THE END starts a brand-new run from Chicago. The
+// reload used to land on the title with the old save still there, so SPACE
+// resumed a later world instead of the beginning. Clear the save and stop
+// the pagehide handler from writing it back before the page reloads.
+function replayFromStart(){
+  saveSuspended = true;
+  clearProgress();
+  location.reload();
+}
 document.getElementById('planetTitleContinue').addEventListener('click', () => {
-  if (state === 'theend') location.reload();
+  if (state === 'theend') replayFromStart();
 });
 function floatHearts(){
   const glyphs = ['❤️','🤍','🌷','✨','🐦','🩷'];
@@ -8906,7 +8926,7 @@ function floatHearts(){
     }, i*700);
   }
 }
-document.getElementById('replayBtn').addEventListener('click', () => location.reload());
+document.getElementById('replayBtn').addEventListener('click', () => replayFromStart());
 muteBtn.addEventListener('click', () => {
   muted = !muted;
   muteBtn.textContent = muted ? '🔇' : '🔊';
@@ -9026,7 +9046,7 @@ const JOURNAL_AUTO_STICKER = {
 // edges of polaroids", "post-its can go on top of edges of polaroids").
 const JOURNAL_MIX_LAYOUT = { cols:3, rotMax:9, jitter:0.65 };
 const JOURNAL_TYPE_SIZE = { sticker:[34,42], photo:[24,28], postit:[18,24] };
-const JOURNAL_MIX_CAPACITY = 6;   // max items on one physical page at that sizing
+const JOURNAL_MIX_CAPACITY = 4;   // max items on one physical page: 4 keeps every sticker and photo big (about a quarter page each)
 // Round-robin multiple source lists into one, so sequential items naturally
 // mix types (sticker, photo, postit) instead of all of one kind clumping
 // before the next - every page ends up a real mix, not sorted bins.
@@ -9099,11 +9119,7 @@ function renderScrapbookCollage(collage, items, page, seed){
   d.textContent = page.decor[0];
   collage.appendChild(d);
   if (!items.length) return;
-  const sizeFn = (i) => {
-    const [lo, hi] = JOURNAL_TYPE_SIZE[items[i].type];
-    return lo + jrand(seed+i*3.1)*(hi-lo);
-  };
-  const pos = collagePlace(items.length, seed, { ...JOURNAL_MIX_LAYOUT, sizeFn });
+  const pos = fillCollageLayout(collage, items, seed);
   items.forEach((item, i) => {
     const p = pos[i];
     if (item.type === 'sticker'){
@@ -9123,6 +9139,12 @@ function renderScrapbookCollage(collage, items, page, seed){
       ph.dataset.jtype = 'photo'; ph.dataset.jfile = item.file;
       const img = document.createElement('img');
       img.className = 'jphoto';
+      // A tall photo would run past its cell: once its real shape is known,
+      // narrow the card until the whole Polaroid fits the cell's height.
+      img.onload = () => {
+        const cardH = ph.offsetHeight, imgH = img.offsetHeight, fixed = cardH - imgH;   // fixed = border + caption strip
+        if (cardH > p.maxHpx && imgH > 0){ const k = Math.max(0.3, (p.maxHpx - fixed) / imgH); ph.style.width = (p.size * k) + '%'; }
+      };
       img.src = stickerURL(item.file); img.alt = captionFromFile(item.file);
       ph.appendChild(img);
       const cap = document.createElement('div');
@@ -9134,12 +9156,50 @@ function renderScrapbookCollage(collage, items, page, seed){
       const color = POSTIT_COLORS[i % POSTIT_COLORS.length];
       const note = document.createElement('div');
       note.className = 'jpostit ' + color;
-      note.style.cssText = `left:${p.x}%;top:${p.y}%;width:${p.size}%;--rot:${p.rot}deg`;
+      // a square sticky note with its handwriting sized to the note
+      note.style.cssText = `left:${p.x}%;top:${p.y}%;width:${p.size}%;aspect-ratio:1;font-size:${Math.max(13, Math.round(p.px*0.12))}px;padding:9%;--rot:${p.rot}deg`;
       note.dataset.jtype = 'postit'; note.dataset.jtext = item.text; note.dataset.jcolor = color;
       note.textContent = item.text;
       collage.appendChild(note);
     }
   });
+}
+// Fill the whole page: pick the row arrangement (each row split evenly
+// across the full width, so no grid cell is ever left empty) that gives the
+// biggest cells for this page's shape, then grow every item to fill its own
+// cell. Stickers run a touch past their cell so neighbours overlap like a
+// real scrapbook; polaroids keep their photo's shape and fit the cell
+// height; post-its sit a little smaller so they read as notes stuck on top.
+// Sizes are returned as % of the collage width, like collagePlace.
+function fillCollageLayout(collage, items, seed){
+  const n = items.length;
+  const W = collage.clientWidth || 430, H = collage.clientHeight || 470;
+  let best = null;
+  for (let rows = 1; rows <= n; rows++){
+    const perRow = Math.ceil(n / rows);
+    const cell = Math.min(W / perRow, H / rows);
+    if (!best || cell > best.cell + 0.5) best = { rows, cell };
+  }
+  const rows = best.rows, rowH = H / rows;
+  const counts = [];
+  for (let r = 0, left = n; r < rows; r++){ const k = Math.ceil(left / (rows - r)); counts.push(k); left -= k; }
+  const out = [];
+  let i = 0;
+  counts.forEach((k, r) => {
+    const cellW = W / k;
+    for (let c = 0; c < k; c++, i++){
+      const type = items[i].type;
+      const cx = cellW*(c + 0.5), cy = rowH*(r + 0.5);
+      let wPx;
+      if (type === 'sticker') wPx = Math.min(cellW, rowH) * 1.42;   // the sticker art has transparent margins; this makes the drawing itself fill the cell
+      else if (type === 'photo') wPx = Math.min(cellW * 0.96, (rowH * 0.96 - 40) / 1.3);   // portrait photo + caption strip
+      else wPx = Math.min(cellW, rowH) * 0.74;
+      const jx = (jrand(seed + i*1.7) - 0.5) * cellW * 0.08, jy = (jrand(seed + i*2.3) - 0.5) * rowH * 0.06;
+      const rot = (jrand(seed + i*4.7) - 0.5) * (type === 'postit' ? 14 : 9);
+      out.push({ x:(cx + jx) / W * 100, y:(cy + jy) / H * 100, size:wPx / W * 100, rot, maxHpx:rowH * 0.97, W, px:wPx });
+    }
+  });
+  return out;
 }
 // Collected stickers. Saved with the rest of her progress (see save & resume);
 // "N to start over" on the title screen clears it.
@@ -9310,8 +9370,9 @@ function worldToJournalPage(){
 }
 journalBtn.addEventListener('click', () => {
   journalPageIndex = worldToJournalPage();   // open to the planet she's on
+  journalPanelEl.classList.remove('hidden');   // un-hide first: the collage layout measures the page
   renderJournalPage();
-  journalPanelEl.classList.remove('hidden'); journalPanelEl.classList.add('show');
+  journalPanelEl.classList.add('show');
 });
 journalPrevEl.addEventListener('click', () => turnJournalPage(-1));
 journalNextEl.addEventListener('click', () => turnJournalPage(1));
@@ -10143,6 +10204,36 @@ window.__world = {
     const n = Math.ceil(seconds*30);
     for (let i = 0; i < n; i++) step(1/30);
     renderScene();
+  },
+  // Elevation (degrees above her horizon) of body i's centre as seen from
+  // where she stands, for checking that the next world is aimable.
+  aimGeoDebug(i){
+    const up = herUp(new THREE.Vector3()), d = new THREE.Vector3().subVectors(bodies[i].center, her.position).normalize();
+    return { elevDeg:+(90 - THREE.MathUtils.radToDeg(Math.acos(Math.max(-1, Math.min(1, d.dot(up)))))).toFixed(1),
+      dist:+bodies[i].center.distanceTo(her.position).toFixed(1), r:bodies[i].r };
+  },
+  // How many (pitch, yaw) camera poses lock body i, out of the full sweep.
+  aimLockCount(i){
+    const b = bodies[i]; let hit = 0, total = 0; const p0 = camPitch, y0 = camYaw;
+    for (let p = 1.2; p >= -1.05; p -= 0.05) for (let y = 0; y < Math.PI*2; y += 0.045){
+      camYaw = y; camPitch = p; total++;
+      followCam(1, her.position, herUp(tmpV), herFwd(tmpV2), camDist*0.72, true, 0.55);
+      updateAim(0); if (target === b) hit++;
+    }
+    camPitch = p0; camYaw = y0; return { hit, total };
+  },
+  // During a staged conversation: how far each cast member's lowest point
+  // sits above the staged floor (0 = standing on it), and where they stand.
+  stageDebug(){
+    const cs = conversationStage; if (!cs) return null;
+    const up = herUp(new THREE.Vector3()), floorH = cs.floor.position.dot(up);
+    const low = (o) => { o.updateWorldMatrix(true, true); const bx = new THREE.Box3().setFromObject(o); let m = Infinity;
+      for (const x of [bx.min.x,bx.max.x]) for (const y of [bx.min.y,bx.max.y]) for (const z of [bx.min.z,bx.max.z]) m = Math.min(m, new THREE.Vector3(x,y,z).dot(up));
+      return +(m - floorH).toFixed(2); };
+    const pos = (o) => o.getWorldPosition(new THREE.Vector3());
+    const out = { her:low(herWinterGroup || her), npc:low(cs.npcObj), npcOrigin:+(pos(cs.npcObj).dot(up) - floorH).toFixed(2) };
+    (cs.extras || []).forEach((e, i) => { out['extra'+i] = low(e.obj); out['extra'+i+'Origin'] = +(pos(e.obj).dot(up) - floorH).toFixed(2); });
+    return out;
   },
   aimAtBody(i){
     const b = bodies[i];
