@@ -77,7 +77,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 ---
 
-## 3. Current state as of 2026-12-16
+## 3. Current state as of 2026-12-28
 
 ### 2026-12-16 session
 
@@ -92,6 +92,14 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 - Third batch: Bred's letter beat is a step, a wave with the envelope in Hand.R (`LETTER_BEATS`, `findBone`, since GLTFLoader renames `Hand.R` to `HandR`), then a hand-off. The Emerald solid ring is rotated to match the cucumber ring. The page toast uses `showToast(..., corner=true)`. Doodles follows at her left (`DOODLES_FOLLOW_SIDE`). `startDialog` accepts `speakerObjs` and `stageExtras`, so a third character can stand in the triangle and get close-ups when the line's speaker matches (used by the Percy and Doodles reunion). `startLandingSequence` applies the world LOD before the title, so the Garden flowers show. Polaroid padding is in px. Debug hooks `bredHands()` and `ringSwapDebug()` were added.
 
 - Fourth batch: group dialogue lines can carry `to:'bird'` for bird-to-bird over-the-shoulder shots (see `groupFace` in `updateTalkCam`), and a group reply choice gets a wide shot over Beanie. Garden grass instances can be cleared by area through `clearStage`. Beanie faces Bred every frame of the reunion (`BRED_FACE_PHASES`). QA scripts that walk her toward Bred must stop walking once `state` is `bredcutscene`, or they turn her around.
+
+
+### 2026-12-28 session
+
+- Emerald Meadow to Pigeon Plaza aiming fixed: dragging the view low now tilts the camera up (`lookLift` in `followCam`). Use `aimLockCount(i)` to measure how aimable a jump is.
+- Replay after THE END calls `replayFromStart()`, which clears the save so the new run starts in Chicago.
+- Journal: `JOURNAL_MIX_CAPACITY` is 4 and `fillCollageLayout()` sizes items to fill each page. The old `collagePlace()` grid is still used nowhere else in the journal.
+- Conversation staging: the below-floor lift applies only to Chippy. `stageDebug()` reports how far each cast member's lowest point sits above the staged floor.
 
 
 ### Branches

@@ -1,4 +1,9 @@
 # ROADMAP
+- [x] **Emerald Meadow aim, replay from Chicago, fuller journal, grounded Plaza cast** (2026-12-28).
+      - Pigeon Plaza sits only about 2 degrees above the horizon from Emerald Meadow, and the walking camera always looked down at Beanie, so the jump could lock at only one extreme camera angle. `followCam` now raises its look point as the player drags the view low, so the view tilts up into the sky. A full camera sweep now locks at 106 poses instead of 1. Debug hooks `aimGeoDebug(i)` and `aimLockCount(i)`.
+      - "Click to play again" after THE END clears the save (`replayFromStart()`), so the replay starts from Chicago instead of resuming a later world.
+      - Journal pages hold 4 items instead of 6, and `fillCollageLayout()` picks the row arrangement with the biggest cells and grows every item to fill its cell. Stickers overlap slightly, tall photos shrink to fit their cell once loaded, and post-its are square notes. The journal is un-hidden before it renders so the layout can measure the page.
+      - Percy no longer floats during the Plaza conversation. The bounding-box lift meant for Chippy's book stack now applies only to Chippy, because the bird models report boxes well below their feet. The staged floor is 400 units wide so its edge never shows. Debug hook `stageDebug()`.
 - [x] **Plaza conversation camera, Garden grass and facing** (2026-12-16, fourth batch).
       - Percy and Doodles' lines to each other (`to:'bird'`) use over-the-shoulder singles: the speaker is framed 30 degrees off the line to the listener, from the side away from the third character, so no one stands behind the speaker. The birds face each other.
       - While Rachel picks a reply in that scene, a wide shot over her shoulder shows both birds facing her.
