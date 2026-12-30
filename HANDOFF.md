@@ -84,6 +84,7 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 - Phone mode and a home-screen web app. Phones are detected by touch plus a short screen side of 600 px or less; laptops are unchanged. `?phone=1` / `?phone=0` force it for testing. See the 2026-12-30 ROADMAP entry for the full list.
 - The phone code is one block after the global intro click handler (`phoneMoveInput`, `phoneTapWorld`, `phoneActNearby`, the joystick and `#actBtn`), plus the `body.phone` CSS block at the end of the stylesheet. `PHONE` is defined before the renderer because the pixel ratio reads it.
 - Journal single-page view on upright phones: `journalHalf`, `journalSinglePage()`, `applyJournalHalf()`.
+- Third batch: see the ROADMAP entry. Key names: `PITCH_MIN`/`PITCH_MAX`, `plazaLandingN()`, `keepCollageInside()`, `doodlesHeading()`, `BBAK_SOLID_RADIUS`/`CHIPPY_SOLID_RADIUS`/`PERCY_SOLID_RADIUS`. Stickers are served from `stickers-web/`; after adding or changing a file in `stickers/`, run `python3 qa/make-web-stickers.py` and commit both folders.
 - Second batch: joystick bottom right, action button bottom left, both hidden during cutscenes (`phoneStateTick` sets `body[data-phone-state]` to `walk-cutscene`). Finger look uses document touch events; phone touch pointer events no longer drive the look. Tap anywhere advances dialogue.
 
 ### 2026-12-16 session

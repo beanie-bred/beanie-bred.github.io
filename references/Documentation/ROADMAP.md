@@ -1,4 +1,14 @@
 # ROADMAP
+- [x] **Phone polish, solid characters, web-sized stickers** (2026-12-30, third batch).
+      - Phone: the action button is smaller and shows the command on the first line and the emoji below it. The "find X" guide moved into the top bar and the planet-name chip is hidden. The joystick, action button and guide hide during every cutscene, including jumps and landings.
+      - Phone: arrival titles are larger and split two-word names onto two lines, and nothing else shows at the top while a title plays. The arrival camera after Chicago is closer so Beanie reads large under the title. The jump and landing render at 1x resolution to stop stutter.
+      - Phone: drag-to-look runs from about her eye height up to a bird's-eye view (`PITCH_MIN`, `PITCH_MAX`, also on laptops). The Emerald Meadow jump to Pigeon Plaza still locks (106 poses).
+      - Phone: creature dialogue shots aim slightly toward Rachel so the speaker's face is centred. Vanessa's shot aims lower so her crown no longer pushes her to the bottom (both modes).
+      - Journal: nothing hangs past a page edge (`keepCollageInside`), the nav sits inside the cover's gold frame, and the upright phone view shows one page at a time.
+      - Stickers load from `stickers-web/` (148 MB down to 7 MB, rebuilt with `qa/make-web-stickers.py`), which fixes half-loaded stickers on phones. The "met a new friend" toast waits for the right badge, so Doodles no longer shows the previous bird's badge.
+      - Both modes: dialogue lines ending in an emoji now finish typing on their own, so one tap or press advances. The mission box hides while a collect notification or the "Hmm... I should go talk to X" bubble shows, and that bubble hides the whole top bar. The navigation guide never shows outside free walking.
+      - Ending: the Bred and Rachel lines advance on a tap (phone) or SPACE / ENTER (laptop) instead of ignoring it, and the hearts start just above each head and fade in instead of popping inside the hair. On an upright phone the friends-on-the-couch shot is taken on a diagonal so the couple and the couch both fit. The progress dots and aim ring hide during every cutscene (both modes); on phones the top-right buttons hide with them.
+      - Both modes: bbak's snow mound, Chippy's book stand, Percy and his pigeon friends are solid, and talking range is widened to match. The 90 meadow cucumbers are spread evenly over the planet and the 24 gathered for the reveal go back to their spots. Pigeon Plaza's landing spot is about 14 steps from Percy instead of random. Doodles faces the way Beanie faces instead of flicking left and right.
 - [x] **Phone mode fixes** (2026-12-30, second batch).
       - Dialogue says "tap" on phones, and a tap anywhere on the screen shows the next line.
       - The movement hint is shortened, and the music credits on phones are 70 percent smaller.
