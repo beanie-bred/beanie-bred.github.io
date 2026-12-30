@@ -528,13 +528,13 @@
     box-sizing:border-box;font-size:clamp(12.5px,3.6vw,16px);line-height:1.42;padding:10px 14px;border-radius:15px}
   body.phone #guide{left:calc(var(--sal) + 8px);top:40%;max-width:34vw;font-size:clamp(11px,3.2vw,14px);
     padding:10px 10px;border-radius:16px}
-  body.phone #hint{bottom:calc(var(--sab) + 4svh + clamp(112px,32vw,150px) + 12px);white-space:normal;width:90vw;box-sizing:border-box;
+  body.phone #hint{bottom:calc(var(--sab) + 5svh + clamp(112px,32vw,150px) + 12px);white-space:normal;width:90vw;box-sizing:border-box;
     text-align:center;font-size:clamp(10.5px,2.9vw,13px);padding:6px 12px}
   body.phone #noticeBubble{font-size:clamp(14px,4vw,18px);max-width:86vw}
   /* the keyboard prompt is replaced by the round action button below */
   body.phone #prompt{display:none}
   #actBtn{display:none}
-  body.phone #actBtn{position:fixed;z-index:21;right:calc(var(--sar) + 6vw);bottom:calc(var(--sab) + 4svh);
+  body.phone #actBtn{position:fixed;z-index:21;left:calc(var(--sal) + 7vw);bottom:calc(var(--sab) + 5svh);
     width:clamp(96px,27vw,124px);aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.75);
     display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15;
     font-family:inherit;font-size:clamp(15px,4.3vw,19px);font-weight:800;color:#4a3210;
@@ -544,7 +544,7 @@
   body.phone #actBtn:active{transform:scale(.92)}
   body.phone:not([data-phone-state="walk"]) #actBtn{display:none}
   body.phone #joyBase{display:block;position:fixed;z-index:21;touch-action:none;
-    left:calc(var(--sal) + 6vw);bottom:calc(var(--sab) + 4svh);width:clamp(112px,32vw,150px);aspect-ratio:1;
+    right:calc(var(--sar) + 7vw);bottom:calc(var(--sab) + 5svh);width:clamp(112px,32vw,150px);aspect-ratio:1;
     border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),rgba(30,32,64,.38));
     border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   body.phone:not([data-phone-state="walk"]) #joyBase{display:none}
@@ -553,13 +553,13 @@
     box-shadow:0 0 18px rgba(255,209,102,.6);pointer-events:none}
   body.phone #toast{top:calc(var(--sat) + var(--btn) + 40px);max-width:90vw;font-size:clamp(14px,4vw,18px);
     padding:11px 18px}
-  body.phone #toast.corner{top:calc(var(--sat) + var(--btn) + 40px);bottom:auto;right:calc(var(--sar) + 12px);
+  body.phone #toast.corner{top:auto;bottom:calc(var(--sab) + 5svh + clamp(112px,32vw,150px) + 14px);right:calc(var(--sar) + 12px);
     max-width:70vw;font-size:clamp(13px,3.6vw,16px)}
   body.phone #friendToast{top:calc(var(--sat) + var(--btn) + 30px);padding:10px 22px 10px 10px;gap:12px;
     max-width:92vw;box-sizing:border-box}
   body.phone #friendToastImg{width:clamp(48px,14vw,64px);height:clamp(48px,14vw,64px)}
   body.phone #friendToastText{font-size:clamp(13px,3.6vw,15px)}
-  body.phone #musicCredits{right:calc(var(--sar) + 8px);bottom:calc(var(--sab) + 2px);max-width:62vw;font-size:8px}
+  body.phone #musicCredits{right:calc(var(--sar) + 8px);bottom:calc(var(--sab) + 2px);max-width:62vw;font-size:2.4px;line-height:1.3}
   body.phone #intro{padding-top:calc(var(--sat) + 7svh)}
   body.phone #introLogo{width:min(84vw,46svh)}
   body.phone #pressSpace{font-size:clamp(22px,6.6vw,32px)}
@@ -6432,12 +6432,14 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 addEventListener('pointermove', (e) => {
   if (!dragging || cameraLookLocked()){ dragging = false; return; }
   if (lookPointerId !== null && e.pointerId !== lookPointerId) return;   // a joystick thumb must not also swing the view
+  if (PHONE && e.pointerType === 'touch') return;   // phone finger drags use the touch handler in the phone block
   camYaw   -= (e.clientX - lastX)*0.0042;
   camPitch += (e.clientY - lastY)*0.0035;
   camPitch = Math.max(-1.05, Math.min(1.2, camPitch));
   lastX = e.clientX; lastY = e.clientY;
 });
 addEventListener('pointerup', (e) => { if (lookPointerId === null || e.pointerId === lookPointerId){ dragging = false; lookPointerId = null; } });
+addEventListener('pointercancel', (e) => { if (lookPointerId === null || e.pointerId === lookPointerId){ dragging = false; lookPointerId = null; } });
 addEventListener('wheel', (e) => {
   e.preventDefault();
   if (cameraLookLocked()) return;
@@ -7797,7 +7799,7 @@ function showResponseChoices(line){
   // advanceDialog() refuses to do anything while a choice is pending, so
   // leaving "press SPACE" on screen told the player to press a key that does
   // nothing and read exactly like the game had frozen.
-  dialogNextEl.textContent = 'pick a reply  (1 / 2)';
+  dialogNextEl.textContent = PHONE ? 'tap a reply' : 'pick a reply  (1 / 2)';
   positionDialogChoices();
 }
 function chooseDialogResponse(text){
@@ -7807,7 +7809,7 @@ function chooseDialogResponse(text){
   dialog.awaitingChoice = false;
   dialog.choiceOptions = null;
   dialogChoicesEl.classList.add('hidden');
-  dialogNextEl.textContent = 'press SPACE \u25b8';
+  dialogNextEl.textContent = PHONE ? 'tap \u25b8' : 'press SPACE \u25b8';
   showDialogLine();
 }
 // Keyboard route through a choice. Without this the only way past a reply
@@ -9061,11 +9063,49 @@ if (PHONE){
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), held = performance.now() - down.t;
     down = null;
     if (moved > 14 || held > 450) return;
-    if (state === 'talk'){ if (dialog && !dialog.awaitingChoice) advanceDialog(); return; }
     if (state === 'walk' && !introLocked) phoneTapWorld(e.clientX, e.clientY);
   });
-  // the dialogue box itself advances on tap too
-  dialogEl.addEventListener('click', () => { if (state === 'talk' && dialog && !dialog.awaitingChoice) advanceDialog(); });
+  // Finger drag to look around. Touch events (not pointer events) because
+  // mobile Safari and Chrome can cancel a pointer stream mid-drag. A drag
+  // can start anywhere on the scene, including over the HUD text, but not
+  // on the joystick, buttons, reply choices, the journal or the card.
+  let lookTouch = null;
+  const LOOK_SKIP = '#joyBase, #actBtn, button, a, #dialogChoices, #journalPanel, #cardOverlay';
+  document.addEventListener('touchstart', (e) => {
+    if (lookTouch) return;
+    for (const t of e.changedTouches){
+      if (t.target.closest && t.target.closest(LOOK_SKIP)) continue;
+      lookTouch = { id:t.identifier, x:t.clientX, y:t.clientY }; break;
+    }
+  }, { passive:true });
+  document.addEventListener('touchmove', (e) => {
+    if (!lookTouch) return;
+    for (const t of e.changedTouches){
+      if (t.identifier !== lookTouch.id) continue;
+      const k = 1.35 * 390 / Math.max(320, innerWidth);   // same feel on every phone width
+      camYaw   -= (t.clientX - lookTouch.x) * 0.0042 * k;
+      camPitch += (t.clientY - lookTouch.y) * 0.0035 * k;
+      camPitch = Math.max(-1.05, Math.min(1.2, camPitch));
+      lookTouch.x = t.clientX; lookTouch.y = t.clientY;
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive:false });
+  const endLook = (e) => { if (lookTouch) for (const t of e.changedTouches) if (t.identifier === lookTouch.id) lookTouch = null; };
+  document.addEventListener('touchend', endLook, { passive:true });
+  document.addEventListener('touchcancel', endLook, { passive:true });
+  // During a conversation a tap ANYWHERE on the screen shows the next line
+  // (the dialogue box, the scene, or any overlay above it), except on the
+  // reply buttons and other buttons, which do their own thing.
+  let talkDown = null;
+  document.addEventListener('pointerdown', (e) => { talkDown = { x:e.clientX, y:e.clientY, t:performance.now() }; }, true);
+  document.addEventListener('pointerup', (e) => {
+    if (state !== 'talk' || !dialog || dialog.awaitingChoice || !talkDown) return;
+    const moved = Math.hypot(e.clientX - talkDown.x, e.clientY - talkDown.y), held = performance.now() - talkDown.t;
+    talkDown = null;
+    if (moved > 14 || held > 600) return;
+    if (e.target.closest && e.target.closest('button, a, #dialogChoices, #journalPanel, #cardOverlay')) return;
+    advanceDialog();
+  }, true);
   // A dedicated action button (bottom right): Pick up, Talk, Give or Leap,
   // whichever applies where she stands. It mirrors the same conditions as
   // the "press SPACE / press A" prompt, which phone mode hides.
@@ -9117,12 +9157,20 @@ if (PHONE){
       else { fixNode(m.target); }
     }
   }).observe(document.body, { subtree:true, childList:true, characterData:true });
-  hintEl.textContent = '🕹️ joystick to walk · tap the ground to go there · swipe to look · tap ✨ to leap';
+  hintEl.textContent = '🕹️ walk · 👆 tap to go · swipe to look';
   // The joystick only shows while she can walk; leaving that state drops
   // any tap-walk in progress and lets go of the stick.
   let lastPhoneState = '';
   const phoneStateTick = () => {
-    const st = (state === 'walk' && !introLocked) ? 'walk' : state;
+    // "walk" only while she is really free to move: never during the letter,
+    // a landing, a notice beat, the Bred ending, an arrival title, the card
+    // or the journal. Every other state (talk, fly, finale...) already
+    // hides the joystick and the action button.
+    const shown = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none'; };
+    const cutscene = introLocked || landing || notice || bredCutscene || bredGreet
+      || document.getElementById('planetTitle').classList.contains('show')
+      || shown('cardOverlay') || shown('journalPanel');
+    const st = state === 'walk' ? (cutscene ? 'walk-cutscene' : 'walk') : state;
     const lab = st === 'walk' ? actLabel() : '';
     if (actBtn.textContent !== lab) actBtn.textContent = lab;
     actBtn.classList.toggle('show', !!lab);
