@@ -81,6 +81,8 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 ### 2026-12-30 session
 
+- Fourth batch (after Justin's phone play-test): joystick bottom left, action button bottom right; `body.in-cutscene` and `body.talking` hide every box; the idle hint replaces the mission box; `PITCH_MIN = -0.66` with no upward `lookLift`; closer arrival titles; the Chicago pigeon close-up (`isMessenger`); the ending couch moved behind Bred in `startBredCutscene`; `BUILD` plus the fresh-copy reload check near `const PHONE`. Bump `BUILD` (and the `#buildTag` text) on every deploy.
+
 - Phone mode and a home-screen web app. Phones are detected by touch plus a short screen side of 600 px or less; laptops are unchanged. `?phone=1` / `?phone=0` force it for testing. See the 2026-12-30 ROADMAP entry for the full list.
 - The phone code is one block after the global intro click handler (`phoneMoveInput`, `phoneTapWorld`, `phoneActNearby`, the joystick and `#actBtn`), plus the `body.phone` CSS block at the end of the stylesheet. `PHONE` is defined before the renderer because the pixel ratio reads it.
 - Journal single-page view on upright phones: `journalHalf`, `journalSinglePage()`, `applyJournalHalf()`.
