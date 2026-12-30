@@ -77,7 +77,13 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 ---
 
-## 3. Current state as of 2026-12-28
+## 3. Current state as of 2026-12-30
+
+### 2026-12-30 session
+
+- Phone mode and a home-screen web app. Phones are detected by touch plus a short screen side of 600 px or less; laptops are unchanged. `?phone=1` / `?phone=0` force it for testing. See the 2026-12-30 ROADMAP entry for the full list.
+- The phone code is one block after the global intro click handler (`phoneMoveInput`, `phoneTapWorld`, `phoneActNearby`, the joystick and `#actBtn`), plus the `body.phone` CSS block at the end of the stylesheet. `PHONE` is defined before the renderer because the pixel ratio reads it.
+- Journal single-page view on upright phones: `journalHalf`, `journalSinglePage()`, `applyJournalHalf()`.
 
 ### 2026-12-16 session
 
@@ -145,7 +151,8 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 1. ~~**Card message review by Justin.**~~ Done on 2026-12-14: the ending shows photos of his real card.
 2. **Confirm the fifth gift book.** Love That Dog replaced The Picture of Dorian Gray on 2026-12-16. If Dorian should stay instead, change one entry in `BOOK_TITLES` and `BOOK_COVERS` (`books/dorian.jpg` is still in the repo).
-3. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
+3. **Playtest phone mode on a real iPhone and Android phone**, including Add to Home Screen, the joystick feel, tap-to-walk and the sideways card. Playwright emulation cannot test real touch hardware or Safari quirks.
+3a. **Playtest on the actual gift laptop** with sound on, checking trackpad feel, frame rate and autoplay behavior.
    Also watch the new Bred letter wave and the Percy and Doodles three-way conversation at full speed on real hardware.
 4. ~~**Save and resume**~~ Done on 2026-12-04. Formerly: **Save and resume** with localStorage (journal stickers, visited worlds, current world), so a closed tab does not lose progress. This was C4 in the July review.
 5. **A-tier visual polish** from the July 17 review list in section 3 (A3, the flower blocking the ending camera, is done).
