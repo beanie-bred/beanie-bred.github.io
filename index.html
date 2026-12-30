@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"/>
+<!-- Home-screen web app: Add to Home Screen (iPhone Safari share menu, or the
+     Android Chrome menu) opens the game full screen with its own icon. -->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./app-icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0e1730">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Beanie &amp; Bred">
 <title>Beanie &amp; Bred World 🐰🍞🌎🩷</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -494,6 +503,111 @@
   #fallback ol{text-align:left;max-width:540px;margin:14px auto 0;padding-left:22px;opacity:.9}
   #fallback li{margin:7px 0}
   #fallback .tiny{margin-top:18px;font-size:13px;opacity:.55}
+
+  /* ================= phone mode =================
+     Applies only when the game detects a phone (body.phone, see PHONE in the
+     script). Laptops never match any of these rules. Everything is sized
+     from the screen itself (vw / svh / clamp) and kept clear of the notch,
+     Dynamic Island and home bar with the safe-area insets, so the layout
+     stays proportional on every upright iPhone and Android phone. */
+  #joyBase,#rotateNote{display:none}
+  body.phone{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+    --sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+    --btn:clamp(38px,10.5vw,46px);
+    touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+    -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  body.phone canvas{touch-action:none}
+  body.phone .chip{font-size:clamp(12px,3.5vw,15px);padding:7px 14px}
+  body.phone #hud{top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px)}
+  body.phone #muteBtn,body.phone #journalBtn{top:calc(var(--sat) + 8px);width:var(--btn);height:var(--btn);
+    font-size:calc(var(--btn)*.44)}
+  body.phone #muteBtn{right:calc(var(--sar) + 12px)}
+  body.phone #journalBtn{right:calc(var(--sar) + 20px + var(--btn))}
+  body.phone #dots{top:calc(var(--sat) + var(--btn) + 18px);right:calc(var(--sar) + 14px)}
+  body.phone #mission{bottom:auto;top:calc(var(--sat) + var(--btn) + 40px);width:92vw;max-width:92vw;
+    box-sizing:border-box;font-size:clamp(12.5px,3.6vw,16px);line-height:1.42;padding:10px 14px;border-radius:15px}
+  body.phone #guide{left:calc(var(--sal) + 8px);top:40%;max-width:34vw;font-size:clamp(11px,3.2vw,14px);
+    padding:10px 10px;border-radius:16px}
+  body.phone #hint{bottom:calc(var(--sab) + 4svh + clamp(112px,32vw,150px) + 12px);white-space:normal;width:90vw;box-sizing:border-box;
+    text-align:center;font-size:clamp(10.5px,2.9vw,13px);padding:6px 12px}
+  body.phone #noticeBubble{font-size:clamp(14px,4vw,18px);max-width:86vw}
+  /* the keyboard prompt is replaced by the round action button below */
+  body.phone #prompt{display:none}
+  #actBtn{display:none}
+  body.phone #actBtn{position:fixed;z-index:21;right:calc(var(--sar) + 6vw);bottom:calc(var(--sab) + 4svh);
+    width:clamp(96px,27vw,124px);aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.75);
+    display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15;
+    font-family:inherit;font-size:clamp(15px,4.3vw,19px);font-weight:800;color:#4a3210;
+    background:linear-gradient(135deg,#ffe4a8,#ffc9a0);box-shadow:0 0 26px rgba(255,209,102,.7);
+    opacity:0;transform:scale(.8);pointer-events:none;transition:opacity .18s,transform .18s;touch-action:none}
+  body.phone #actBtn.show{opacity:1;transform:scale(1);pointer-events:auto;animation:pulse 1.4s ease-in-out infinite}
+  body.phone #actBtn:active{transform:scale(.92)}
+  body.phone:not([data-phone-state="walk"]) #actBtn{display:none}
+  body.phone #joyBase{display:block;position:fixed;z-index:21;touch-action:none;
+    left:calc(var(--sal) + 6vw);bottom:calc(var(--sab) + 4svh);width:clamp(112px,32vw,150px);aspect-ratio:1;
+    border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),rgba(30,32,64,.38));
+    border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  body.phone:not([data-phone-state="walk"]) #joyBase{display:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:44%;aspect-ratio:1;border-radius:50%;
+    transform:translate(-50%,-50%);background:linear-gradient(135deg,#ffe4a8,#ffc9a0);
+    box-shadow:0 0 18px rgba(255,209,102,.6);pointer-events:none}
+  body.phone #toast{top:calc(var(--sat) + var(--btn) + 40px);max-width:90vw;font-size:clamp(14px,4vw,18px);
+    padding:11px 18px}
+  body.phone #toast.corner{top:calc(var(--sat) + var(--btn) + 40px);bottom:auto;right:calc(var(--sar) + 12px);
+    max-width:70vw;font-size:clamp(13px,3.6vw,16px)}
+  body.phone #friendToast{top:calc(var(--sat) + var(--btn) + 30px);padding:10px 22px 10px 10px;gap:12px;
+    max-width:92vw;box-sizing:border-box}
+  body.phone #friendToastImg{width:clamp(48px,14vw,64px);height:clamp(48px,14vw,64px)}
+  body.phone #friendToastText{font-size:clamp(13px,3.6vw,15px)}
+  body.phone #musicCredits{right:calc(var(--sar) + 8px);bottom:calc(var(--sab) + 2px);max-width:62vw;font-size:8px}
+  body.phone #intro{padding-top:calc(var(--sat) + 7svh)}
+  body.phone #introLogo{width:min(84vw,46svh)}
+  body.phone #pressSpace{font-size:clamp(22px,6.6vw,32px)}
+  body.phone #startOver{font-size:.62em;padding:10px;pointer-events:auto}
+  body.phone #pressSpace{pointer-events:auto}
+  /* dialogue */
+  body.phone #dialog{bottom:calc(var(--sab) + 12px);width:94vw;box-sizing:border-box;padding:12px 16px 10px;border-radius:16px}
+  body.phone #dialogName{font-size:clamp(13px,3.6vw,15px)}
+  body.phone #dialogText{font-size:clamp(14.5px,4.1vw,17px);line-height:1.45}
+  body.phone #dialogNext{font-size:clamp(11px,3vw,13px)}
+  body.phone #dialogChoices{right:3vw;width:82vw}
+  body.phone .dialogChoice{min-height:46px;font-size:clamp(13px,3.7vw,15px);padding:9px 28px 9px 34px}
+  body.phone .dialogChoiceKey{display:none}
+  /* arrival title */
+  body.phone #planetTitle{padding-top:calc(var(--sat) + 5svh)}
+  /* journal: the two pages stack, filling the screen between the notch and home bar */
+  body.phone #journalCover{padding:10px;border-radius:18px}
+  body.phone #journalBook{flex-direction:column;width:94vw;height:calc(100svh - var(--sat) - var(--sab) - 96px);gap:4px}
+  /* upright: one full-size page at a time (see journalHalf) */
+  body.phone #journalBook[data-half="0"] .jpage-r,body.phone #journalBook[data-half="1"] .jpage-l{display:none}
+  body.phone #journalBook[data-half] .jpage{border-radius:14px;flex:1 1 100%}
+  body.phone #journalBook[data-half] .jpage-l{border-left-width:14px}
+  body.phone .jpage{padding:14px 14px 8px}
+  body.phone .jpage-l{border-radius:13px 13px 4px 4px}
+  body.phone .jpage-r{border-radius:4px 4px 13px 13px}
+  body.phone .jjournal{font-size:clamp(16px,4.6vw,20px)}
+  body.phone .jpageTitle{font-size:clamp(21px,6vw,27px)}
+  body.phone #journalNav{margin-top:8px;gap:14px}
+  body.phone #journalNav button,body.phone #journalClose{width:44px;height:44px;font-size:16px}
+  body.phone #journalZoomClose{top:calc(var(--sat) + 12px);right:calc(var(--sar) + 14px);width:44px;height:44px}
+  /* the real card: big enough to read; the open spread turns sideways to use the tall screen */
+  body.phone #book{width:min(137vw,80svh)}
+  @media (orientation:portrait){ body.phone #book.open{transform:rotate(90deg)} }
+  body.phone #bookHint{position:fixed;top:calc(var(--sat) + 16px);left:0;right:0;text-align:center}
+  body.phone #closeCardBtn,body.phone #replayBtn{position:fixed;left:50%;bottom:calc(var(--sab) + 16px);
+    transform:translateX(-50%);margin:0;z-index:5;font-size:15px;padding:13px 28px}
+  body.phone .envelope{transform:scale(1.15)}
+  /* held sideways: the phone layout is portrait, so ask to turn it upright
+     (reading the card sideways is the one exception) */
+  @media (orientation:landscape){
+    body.phone #rotateNote{display:flex;position:fixed;inset:0;z-index:90;flex-direction:column;
+      align-items:center;justify-content:center;gap:8px;background:#1a2242;color:#fff6e8;text-align:center;
+      font-size:18px;font-weight:700}
+    body.phone #rotateNote div{font-size:54px;animation:rotHint 1.8s ease-in-out infinite}
+    body.phone:has(#cardOverlay:not(.hidden)) #rotateNote{display:none}
+    body.phone #book{width:min(94vw,130svh)}
+  }
+  @keyframes rotHint{50%{transform:rotate(-90deg)}}
 </style>
 <script>
 /* Shown instead of a blank screen whenever the game cannot start: a failed
@@ -653,6 +767,19 @@ document.title = GAME_TITLE;
 
 /* ---------- renderer / scene ---------- */
 let renderer, rendererErr;
+/* ---------- phone mode ----------
+   Laptops and desktops keep the game exactly as it was. A touch device whose
+   SHORT side is phone-sized gets phone mode: touch controls, a portrait
+   layout that scales to the screen, and a wider portrait camera.
+   ?phone=1 / ?phone=0 force it on or off for testing. */
+const PHONE = (() => {
+  const q = new URLSearchParams(location.search).get('phone');
+  if (q === '1') return true;
+  if (q === '0') return false;
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  return touch && Math.min(screen.width, screen.height) <= 600;
+})();
+if (PHONE) document.body.classList.add('phone');
 // Antialiasing and a discrete GPU are nice-to-haves. A machine with graphics
 // acceleration switched off, an old integrated chip, or too many live WebGL
 // tabs refuses the first option set and often grants the second, so never let
@@ -681,7 +808,7 @@ renderer.setSize(innerWidth, innerHeight);
 // 2x on a retina panel is 4x the pixels, all of it through the bloom chain.
 // 1.5 is the usual sweet spot: ~44% fewer pixels, no visible softening at this
 // chunky art style.
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE ? 1.35 : 1.5));   // phones: a little lower, their GPUs drive 3x screens
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.14;
 document.body.appendChild(renderer.domElement);
@@ -727,6 +854,24 @@ const scene = new THREE.Scene();
 scene.background = SPACE_BG_TEXTURE;
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 3000);
 camera.position.set(0, 8, 26);
+// Every camera in the game is tuned for a landscape screen, where its
+// vertical field of view also gives a wide horizontal one. Held upright, the
+// same vertical angle leaves only a thin sliver of the world in view. On a
+// portrait screen, widen the projection in step with how tall the screen is,
+// so framing stays proportional on every phone. camera.fov keeps the value
+// the game set; only the projection uses the widened angle.
+{
+  const baseUPM = camera.updateProjectionMatrix.bind(camera);
+  camera.updateProjectionMatrix = function(){
+    if (!PHONE || this.aspect >= 1) return baseUPM();
+    const design = this.fov;
+    const widen = Math.min(2, Math.sqrt(1.6 / this.aspect));
+    this.fov = THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(design)/2) * widen));
+    baseUPM();
+    this.fov = design;
+  };
+  camera.updateProjectionMatrix();
+}
 addEventListener('resize', () => {
   // A collapsed window (minimised, hidden tab/pane, a 0-height container
   // mid-layout) fires resize with innerWidth/innerHeight at 0. Passing that
@@ -6274,11 +6419,11 @@ function restoreObstacles(){ for (const c of hiddenObstacles) c.visible = true; 
 // drag + trackpad - only while Beanie is stopped. While she's actively
 // walking, arrow keys already steer the camera-relative view (updateWalk),
 // so free-look input is disabled to avoid the two fighting each other.
-let dragging = false, lastX = 0, lastY = 0;
+let dragging = false, lastX = 0, lastY = 0, lookPointerId = null;
 function cameraLookLocked(){ return false; }   // cursor/trackpad always changes perspective, even while moving
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (cameraLookLocked()) return;
-  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  dragging = true; lastX = e.clientX; lastY = e.clientY; lookPointerId = e.pointerId;
 });
 // Drag/wheel look sensitivity slowed ~30% per request - the old speed made
 // fine aiming at a distant planet (or hunting for a specific NPC) twitchy
@@ -6286,12 +6431,13 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 // where she's looking ("각 잡기" - lining up the shot) before committing.
 addEventListener('pointermove', (e) => {
   if (!dragging || cameraLookLocked()){ dragging = false; return; }
+  if (lookPointerId !== null && e.pointerId !== lookPointerId) return;   // a joystick thumb must not also swing the view
   camYaw   -= (e.clientX - lastX)*0.0042;
   camPitch += (e.clientY - lastY)*0.0035;
   camPitch = Math.max(-1.05, Math.min(1.2, camPitch));
   lastX = e.clientX; lastY = e.clientY;
 });
-addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointerup', (e) => { if (lookPointerId === null || e.pointerId === lookPointerId){ dragging = false; lookPointerId = null; } });
 addEventListener('wheel', (e) => {
   e.preventDefault();
   if (cameraLookLocked()) return;
@@ -8274,8 +8420,9 @@ function updateWalk(dt){
     if (chicagoMessenger && !chicagoMessenger.landed) updateMessengerCutsceneCam(dt);
     return;
   }
-  const ix = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
-  const iz = (keys['ArrowUp'] ? 1 : 0) - (keys['ArrowDown'] ? 1 : 0);
+  let ix = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+  let iz = (keys['ArrowUp'] ? 1 : 0) - (keys['ArrowDown'] ? 1 : 0);
+  if (PHONE && !ix && !iz){ const t = phoneMoveInput(dt); if (t){ ix = t.ix; iz = t.iz; } }
   u.moving = !!(ix || iz);
   updateIdleHint(dt, u.moving);
   // Actually WALKING snaps the free-look (drag) pitch straight back to her
@@ -8798,6 +8945,199 @@ addEventListener('click', () => {
   if (state === 'intro') beginFromTitle(false);
   else if (state === 'landing') finalizeLanding();
 });
+
+/* ---------- phone touch controls (phone mode only) ----------
+   Laptops never run any of this. On a phone:
+   - a thumb joystick (bottom left) walks and turns her, like the arrow keys;
+   - tapping the ground walks her to that spot; tapping a character or prop
+     walks her up to it and talks or picks up once she is close enough;
+   - the glowing action pill (the same #prompt that says "press SPACE") is
+     a big button: Leap, Talk, Give or Pick up;
+   - tapping anywhere during a conversation advances it, and every
+     on-screen "press SPACE" / "click" instruction reads as a tap. */
+const joy = { active:false, x:0, y:0, id:null };
+let tapWalk = null;   // { point, bi, act, t, stuckT, last }
+const phV1 = new THREE.Vector3(), phV2 = new THREE.Vector3(), phV3 = new THREE.Vector3(), phV4 = new THREE.Vector3();
+let tapMarker = null;
+function pressGameKey(key){
+  dispatchEvent(new KeyboardEvent('keydown', { key }));
+  dispatchEvent(new KeyboardEvent('keyup', { key }));
+}
+function phoneActNearby(){
+  // same priority as the SPACE / A handlers
+  if (chippyNear || bbakNear || plazaNear || percyNear || target){ pressGameKey(' '); return true; }
+  if (pickTarget){ pressGameKey('a'); return true; }
+  return false;
+}
+function stopTapWalk(){ tapWalk = null; if (tapMarker) tapMarker.visible = false; }
+function phoneMoveInput(dt){
+  if (joy.active && (Math.abs(joy.x) > 0.14 || Math.abs(joy.y) > 0.14)){
+    stopTapWalk();
+    return { ix: Math.abs(joy.x) > 0.14 ? joy.x : 0, iz: Math.abs(joy.y) > 0.22 ? joy.y : 0 };
+  }
+  if (!tapWalk) return null;
+  if (tapWalk.bi !== curI){ stopTapWalk(); return null; }
+  tapWalk.t += dt;
+  const up = herUp(phV1), fwd = herFwd(phV2);
+  const to = phV3.subVectors(tapWalk.point, her.position);
+  to.addScaledVector(up, -to.dot(up));
+  const dist = to.length();
+  // stuck against something for a moment, or walking far too long: give up
+  tapWalk.stuckT = her.position.distanceTo(tapWalk.last) < WALK_SPEED*dt*0.25 ? tapWalk.stuckT + dt : 0;
+  tapWalk.last.copy(her.position);
+  const arrived = dist < (tapWalk.act ? 2.2 : 0.8);
+  if (tapWalk.act && phoneActNearby()){ stopTapWalk(); return { ix:0, iz:0 }; }
+  if (arrived || tapWalk.stuckT > 0.8 || tapWalk.t > 14){ stopTapWalk(); return { ix:0, iz:0 }; }
+  to.normalize();
+  const a = Math.atan2(phV4.crossVectors(fwd, to).dot(up), fwd.dot(to));
+  return { ix: Math.max(-1, Math.min(1, -a*2.4)), iz: Math.abs(a) < 0.9 ? 1 : 0.12 };
+}
+function visibleInScene(o){ for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; }
+const tapRay = new THREE.Raycaster();
+function phoneTapWorld(cx, cy){
+  const b = bodies[curI]; if (!b) return;
+  tapRay.setFromCamera(new THREE.Vector2(cx/innerWidth*2 - 1, -(cy/innerHeight)*2 + 1), camera);
+  // the ground: an exact ray-sphere hit on the current world
+  const o = tapRay.ray.origin, d = tapRay.ray.direction;
+  const oc = phV1.subVectors(o, b.center);
+  const bq = oc.dot(d), c = oc.lengthSq() - b.r*b.r, disc = bq*bq - c;
+  let groundT = disc >= 0 ? -bq - Math.sqrt(disc) : Infinity;
+  if (groundT < 0) groundT = Infinity;
+  // a character or prop in front of the ground walks her up to it and acts
+  let act = false, hitT = groundT;
+  if (b.group){
+    const hits = tapRay.intersectObject(b.group, true);
+    for (const h of hits){
+      if (h.distance >= groundT) break;
+      if (!visibleInScene(h.object) || h.object.isInstancedMesh || h.object === b.group.children[0]) continue;
+      act = true; hitT = h.distance; break;
+    }
+  }
+  if (!isFinite(hitT)) return;
+  const p = new THREE.Vector3().copy(o).addScaledVector(d, hitT);
+  p.sub(b.center).normalize().multiplyScalar(b.r).add(b.center);   // onto the ground under it
+  if (act && phoneActNearby()) return;   // already standing next to it
+  tapWalk = { point:p, bi:curI, act, t:0, stuckT:0, last:her.position.clone() };
+  if (!tapMarker){
+    tapMarker = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 28),
+      new THREE.MeshBasicMaterial({ color:0xfff1b8, transparent:true, opacity:0.85, depthWrite:false }));
+    scene.add(tapMarker);
+  }
+  const n = phV2.subVectors(p, b.center).normalize();
+  tapMarker.position.copy(p).addScaledVector(n, 0.04);
+  tapMarker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), n);
+  tapMarker.visible = true;
+}
+if (PHONE){
+  // thumb joystick
+  const base = document.createElement('div'); base.id = 'joyBase';
+  const knob = document.createElement('div'); knob.id = 'joyKnob';
+  base.appendChild(knob); document.body.appendChild(base);
+  const setKnob = (e) => {
+    const r = base.getBoundingClientRect(), R = r.width/2;
+    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+    const len = Math.hypot(dx, dy), max = R*0.62;
+    if (len > max){ dx *= max/len; dy *= max/len; }
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    joy.x = dx/max; joy.y = -dy/max;
+  };
+  base.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    joy.active = true; joy.id = e.pointerId; try { base.setPointerCapture(e.pointerId); } catch (err) {} setKnob(e);
+  });
+  base.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joy.id) setKnob(e); });
+  const release = (e) => {
+    if (e.pointerId !== joy.id) return;
+    joy.active = false; joy.x = 0; joy.y = 0; joy.id = null;
+    knob.style.transform = 'translate(-50%,-50%)';
+  };
+  base.addEventListener('pointerup', release);
+  base.addEventListener('pointercancel', release);
+  // taps on the world (a short touch that barely moved; longer drags look around)
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => { down = { x:e.clientX, y:e.clientY, t:performance.now(), id:e.pointerId }; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), held = performance.now() - down.t;
+    down = null;
+    if (moved > 14 || held > 450) return;
+    if (state === 'talk'){ if (dialog && !dialog.awaitingChoice) advanceDialog(); return; }
+    if (state === 'walk' && !introLocked) phoneTapWorld(e.clientX, e.clientY);
+  });
+  // the dialogue box itself advances on tap too
+  dialogEl.addEventListener('click', () => { if (state === 'talk' && dialog && !dialog.awaitingChoice) advanceDialog(); });
+  // A dedicated action button (bottom right): Pick up, Talk, Give or Leap,
+  // whichever applies where she stands. It mirrors the same conditions as
+  // the "press SPACE / press A" prompt, which phone mode hides.
+  const actBtn = document.createElement('button'); actBtn.id = 'actBtn';
+  document.body.appendChild(actBtn);
+  actBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  actBtn.addEventListener('click', (e) => { e.stopPropagation(); stopTapWalk(); phoneActNearby(); });
+  const actLabel = () => {
+    if (!promptEl.classList.contains('show')) return '';
+    const t = promptEl.textContent.toLowerCase();
+    if (pickTarget && !(chippyNear || bbakNear || plazaNear || percyNear)) return t.includes('cucumber') ? '🥒 Pick up' : '✋ Pick up';
+    if (t.includes('give')) return '🎁 Give';
+    if (t.includes('leap')) return '✨ Leap!';
+    if (chippyNear || bbakNear || plazaNear || percyNear) return '💬 Talk';
+    if (target) return '✨ Leap!';
+    return '';
+  };
+  promptEl.addEventListener('click', (e) => { e.stopPropagation(); stopTapWalk(); phoneActNearby(); });
+  // "or tap here to start over" on the title screen
+  document.getElementById('pressSpace').addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'startOver' && state === 'intro' && hasResume){ e.stopPropagation(); beginFromTitle(true); }
+  });
+  // Rewrite keyboard instructions as tap instructions wherever they appear.
+  const TAP_TEXT = [
+    [/press SPACE to start/g, 'tap to start'], [/press SPACE to continue/g, 'tap to continue'],
+    [/or press N to start over/g, 'or tap here to start over'], [/press SPACE ▸/g, 'tap ▸'],
+    [/press SPACE to /g, 'tap to '], [/press A to /g, 'tap to '], [/press SPACE/g, 'tap'],
+    [/click to /g, 'tap to '], [/click the card/g, 'tap the card'],
+    [/press <b>SPACE<\/b> to /g, '<b>tap ✨</b> to '], [/press <b>A<\/b> to /g, '<b>tap</b> to '],
+  ];
+  const rewrite = (str) => { let out = str; for (const [re, to] of TAP_TEXT) out = out.replace(re, to); return out; };
+  const fixNode = (node) => {
+    if (node.nodeType === 3){ const t = rewrite(node.nodeValue); if (t !== node.nodeValue) node.nodeValue = t; return; }
+    if (node.nodeType !== 1 || node.tagName === 'SCRIPT' || node.tagName === 'STYLE') return;
+    // Text with bold keys ("press <b>SPACE</b>") is rewritten as markup, but
+    // only on small text elements whose children are all <b> tags, never a
+    // container (the page's own script text mentions these phrases too).
+    if (node.children.length && [...node.children].every((c) => c.tagName === 'B') && /press <b>/.test(node.innerHTML)){
+      const t = rewrite(node.innerHTML);
+      if (t !== node.innerHTML) node.innerHTML = t;
+      return;
+    }
+    for (const ch of node.childNodes) fixNode(ch);
+  };
+  fixNode(document.body);
+  new MutationObserver((muts) => {
+    for (const m of muts){
+      if (m.type === 'characterData') fixNode(m.target);
+      else { fixNode(m.target); }
+    }
+  }).observe(document.body, { subtree:true, childList:true, characterData:true });
+  hintEl.textContent = '🕹️ joystick to walk · tap the ground to go there · swipe to look · tap ✨ to leap';
+  // The joystick only shows while she can walk; leaving that state drops
+  // any tap-walk in progress and lets go of the stick.
+  let lastPhoneState = '';
+  const phoneStateTick = () => {
+    const st = (state === 'walk' && !introLocked) ? 'walk' : state;
+    const lab = st === 'walk' ? actLabel() : '';
+    if (actBtn.textContent !== lab) actBtn.textContent = lab;
+    actBtn.classList.toggle('show', !!lab);
+    if (st !== lastPhoneState){
+      lastPhoneState = st; document.body.dataset.phoneState = st;
+      if (st !== 'walk'){ stopTapWalk(); joy.active = false; joy.x = 0; joy.y = 0; joy.id = null; knob.style.transform = 'translate(-50%,-50%)'; }
+    }
+    requestAnimationFrame(phoneStateTick);
+  };
+  phoneStateTick();
+  // held sideways: ask for upright (the phone layout is portrait)
+  const rot = document.createElement('div'); rot.id = 'rotateNote';
+  rot.innerHTML = '<div>📱</div><p>turn your phone upright to play</p>';
+  document.body.appendChild(rot);
+}
 function startJourney(){
   if (state !== 'intro') return;
   introEl.classList.add('fade');
@@ -9325,7 +9665,7 @@ function renderJournalPage(){
        <div class="jpageTag">land here to fill in this page</div>`;
     journalPageREl.className = 'jpage jpage-r theme-locked';
     journalPageREl.innerHTML = `<div class="jpageCenterMark locked">🔒</div>`;
-    journalPageLabelEl.textContent = `${journalPageIndex+1} / ${JOURNAL_SPREADS.length} · ${metFriends.size}/${JOURNAL_TOTAL} collected`;
+    journalPageLabelEl.textContent = journalLabel();
     return;
   }
   const pageIdx = JOURNAL_PAGES.indexOf(page);
@@ -9354,9 +9694,33 @@ function renderJournalPage(){
     `<div class="jcollage"></div>
      <div class="jpageFoot">${page.chars.filter(k=>metFriends.has(k)).length} / ${page.chars.length} collected here</div>`;
   renderScrapbookCollage(journalPageREl.querySelector('.jcollage'), spread.rightItems, page, seedBase+67);
-  journalPageLabelEl.textContent = `${journalPageIndex+1} / ${JOURNAL_SPREADS.length} · ${metFriends.size}/${JOURNAL_TOTAL} collected`;
+  journalPageLabelEl.textContent = journalLabel();
+}
+// Upright phone: the journal shows ONE page at a time (journalHalf 0 = left
+// page, 1 = right page of the current spread) and the arrows step page by
+// page. Laptops and landscape keep the two-page spread.
+let journalHalf = 0;
+function journalSinglePage(){ return PHONE && innerHeight > innerWidth; }
+function applyJournalHalf(){
+  const book = document.getElementById('journalBook');
+  if (journalSinglePage()) book.dataset.half = String(journalHalf); else delete book.dataset.half;
+}
+function journalLabel(){
+  const n = JOURNAL_SPREADS.length;
+  return journalSinglePage()
+    ? `${journalPageIndex*2 + journalHalf + 1} / ${n*2} · ${metFriends.size}/${JOURNAL_TOTAL} collected`
+    : `${journalPageIndex+1} / ${n} · ${metFriends.size}/${JOURNAL_TOTAL} collected`;
 }
 function turnJournalPage(delta){
+  if (journalSinglePage()){
+    const flat = (journalPageIndex*2 + journalHalf + delta + JOURNAL_SPREADS.length*2) % (JOURNAL_SPREADS.length*2);
+    journalPageIndex = Math.floor(flat / 2); journalHalf = flat % 2;
+    applyJournalHalf(); renderJournalPage();
+    const pg = journalHalf ? journalPageREl : journalPageLEl;
+    pg.classList.remove('turning'); void pg.offsetWidth; pg.classList.add('turning');
+    playButtonSound();
+    return;
+  }
   journalPageIndex = (journalPageIndex + delta + JOURNAL_SPREADS.length) % JOURNAL_SPREADS.length;
   renderJournalPage();
   journalPageLEl.classList.remove('turning'); void journalPageLEl.offsetWidth; journalPageLEl.classList.add('turning');
@@ -9370,6 +9734,7 @@ function worldToJournalPage(){
 }
 journalBtn.addEventListener('click', () => {
   journalPageIndex = worldToJournalPage();   // open to the planet she's on
+  journalHalf = 0; applyJournalHalf();
   journalPanelEl.classList.remove('hidden');   // un-hide first: the collage layout measures the page
   renderJournalPage();
   journalPanelEl.classList.add('show');

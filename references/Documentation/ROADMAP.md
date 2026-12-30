@@ -1,4 +1,11 @@
 # ROADMAP
+- [x] **Phone mode and home-screen web app** (2026-12-30).
+      - Detection: a touch device whose short screen side is 600 px or less gets phone mode (`PHONE`, `body.phone`). Laptops and desktops are unchanged. `?phone=1` and `?phone=0` force it on or off.
+      - Portrait layout: every HUD element, the dialogue box, reply choices, toasts, the title screen, the arrival title, the journal and the card are sized from the screen with vw, svh and clamp, and kept clear of the notch, Dynamic Island and home bar with `env(safe-area-inset-*)`. The portrait camera widens its view so the scene is not cropped. A phone held sideways shows a "turn your phone upright" note, except while the real card is open.
+      - Touch controls: a thumb joystick bottom left, a round action button bottom right labelled Pick up, Talk, Give or Leap for whatever is nearby, tap the ground to walk there, tap a prop or a friend to walk up and act, swipe to look, and tap to advance dialogue. Keyboard wording is rewritten to tap wording.
+      - The journal shows one page at a time when the phone is upright, and the arrows step page by page.
+      - Home-screen web app: `manifest.webmanifest`, `app-icons/` (made from `logo.png`, exempt from LFS) and the Apple web-app meta tags. Add to Home Screen opens the game full screen with its own icon.
+      - Checked in Playwright on iPhone SE, iPhone 13, iPhone 15 Pro Max and Galaxy S9+ with zero page errors. The desktop sim still passes.
 - [x] **Emerald Meadow aim, replay from Chicago, fuller journal, grounded Plaza cast** (2026-12-28).
       - Pigeon Plaza sits only about 2 degrees above the horizon from Emerald Meadow, and the walking camera always looked down at Beanie, so the jump could lock at only one extreme camera angle. `followCam` now raises its look point as the player drags the view low, so the view tilts up into the sky. A full camera sweep now locks at 106 poses instead of 1. Debug hooks `aimGeoDebug(i)` and `aimLockCount(i)`.
       - "Click to play again" after THE END clears the save (`replayFromStart()`), so the replay starts from Chicago instead of resuming a later world.

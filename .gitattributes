@@ -10,6 +10,7 @@
 game-assets/**/*.glb -filter -diff -merge -text
 game-assets/**/*.gltf -filter -diff -merge -text
 logo.png -filter -diff -merge -text
+app-icons/*.png -filter -diff -merge -text
 stickers/**/*.png -filter -diff -merge -text
 
 # Older reference files that were committed as regular git blobs before the
