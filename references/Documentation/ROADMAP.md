@@ -1,4 +1,13 @@
 # ROADMAP
+- [x] **Phone play-test fixes** (2026-12-30, fourth batch).
+      - Joystick moved to the bottom left and the action button to the bottom right on phones.
+      - No box shows in any cutscene, in either mode: mission, navigation, planet name, hints, dots, aim ring and the journal button hide, and the phone also hides its mute button. A toast that arrives during a cutscene waits until it ends. While talking, only the dialogue box and the top-right buttons show.
+      - The idle controls hint takes the mission box's place (same spot on phones) and the mission box returns as soon as she moves.
+      - Camera drag runs from her eye height (`PITCH_MIN = -0.66`) to a bird's-eye view and always looks at her; the upward sky tilt (`lookLift`) is gone. All three aimed leaps still lock (227, 314 and 202 poses).
+      - Arrival titles after Chicago move much closer on her in both modes (phone 3.6, laptop 5.0).
+      - The Chicago messenger pigeon gets a close-up as tight as Rachel's, and bbak's face is nudged further toward the centre on phones.
+      - Ending: the couch is moved behind Bred, its front facing the couple, and Bred walks in on a diagonal so he passes beside it.
+      - `BUILD` tag in the page plus a small "build" label; on load the page fetches its newest copy and reloads once if the build differs, so phones and home-screen apps stop showing an old copy.
 - [x] **Phone polish, solid characters, web-sized stickers** (2026-12-30, third batch).
       - Phone: the action button is smaller and shows the command on the first line and the emoji below it. The "find X" guide moved into the top bar and the planet-name chip is hidden. The joystick, action button and guide hide during every cutscene, including jumps and landings.
       - Phone: arrival titles are larger and split two-word names onto two lines, and nothing else shows at the top while a title plays. The arrival camera after Chicago is closer so Beanie reads large under the title. The jump and landing render at 1x resolution to stop stutter.

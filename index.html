@@ -59,7 +59,13 @@
   /* While the "Hmm... I should go talk to X!" thought bubble is up, it is
      the only thing on screen: no mission box, navigation, journal or mute
      button, progress dots, planet name or toasts. */
-  body.in-cutscene #dots,body.in-cutscene #reticle{opacity:0 !important}
+  /* In every cutscene (jumps, landings, letters, reveals, the ending) no box
+     shows: mission, navigation, planet name, hints, toasts, dots, aim ring.
+     The phone also hides its top-right buttons; the laptop keeps its mute. */
+  body.in-cutscene :is(#dots,#reticle,#mission,#guide,#hud,#hint,#prompt,#journalBtn,#toast.corner){opacity:0 !important;pointer-events:none !important}
+  /* while talking, only the dialogue box (and the top-right buttons) */
+  body.talking :is(#mission,#guide,#hud,#hint,#prompt,#reticle){opacity:0 !important;pointer-events:none !important}
+  body.phone.in-cutscene #muteBtn{opacity:0 !important;pointer-events:none !important}
   /* phone: the top-right buttons step aside with the dots in a cutscene */
   body.phone:not([data-phone-state="walk"]):not([data-phone-state="talk"]) :is(#dots,#journalBtn,#muteBtn){opacity:0 !important;pointer-events:none !important}
   body:has(#noticeBubble.show) :is(#mission,#guide,#hud,#journalBtn,#muteBtn,#dots,#toast,#friendToast,#hint,#prompt){
@@ -352,7 +358,12 @@
     stampRing .5s ease-out}
   #friendToastText{font-size:15px;color:#dbe7ff;text-align:left;line-height:1.35}
   #friendToastText b{color:var(--gold);font-size:19px}
-  #hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:20;
+  /* Idle: the controls hint takes the mission box's place, and the mission
+     box comes back the moment she moves (updateIdleHint hides the hint). */
+  body:has(#hint:not(.hidden)) #mission{opacity:0 !important;pointer-events:none !important}
+  #buildTag{position:fixed;left:6px;bottom:4px;z-index:30;font-size:9px;color:rgba(255,255,255,.45);pointer-events:none}
+  body.phone #buildTag{left:calc(var(--sal) + 6px);bottom:calc(var(--sab) + 2px)}
+  #hint{position:fixed;bottom:130px;left:50%;transform:translateX(-50%);z-index:20;
     font-size:12.5px;color:#cfd8f0;white-space:nowrap}
   #reticle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;
     width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);
@@ -552,13 +563,13 @@
   body.phone:not([data-phone-state="walk"]) #guide{opacity:0 !important}
   body.phone #guideArrow{font-size:1.25em;flex:none}
   body.phone #guideLabel{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  body.phone #hint{bottom:calc(var(--sab) + 5svh + clamp(112px,32vw,150px) + 12px);white-space:normal;width:90vw;box-sizing:border-box;
-    text-align:center;font-size:clamp(10.5px,2.9vw,13px);padding:6px 12px}
+  body.phone #hint{bottom:auto;top:calc(var(--sat) + var(--btn) + 40px);white-space:normal;width:92vw;box-sizing:border-box;
+    text-align:center;font-size:clamp(12.5px,3.6vw,16px);padding:10px 14px;border-radius:15px}
   body.phone #noticeBubble{font-size:clamp(14px,4vw,18px);max-width:86vw}
   /* the keyboard prompt is replaced by the round action button below */
   body.phone #prompt{display:none}
   #actBtn{display:none}
-  body.phone #actBtn{position:fixed;z-index:21;left:calc(var(--sal) + 7vw);bottom:calc(var(--sab) + 5svh);
+  body.phone #actBtn{position:fixed;z-index:21;right:calc(var(--sar) + 7vw);bottom:calc(var(--sab) + 5svh);
     width:clamp(74px,20vw,88px);aspect-ratio:1;border-radius:50%;border:2.5px solid rgba(255,255,255,.75);
     box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:1px;text-align:center;padding:0;margin:0;line-height:1;
@@ -571,7 +582,7 @@
   body.phone #actBtn .emo{display:block;font-size:1.75em;line-height:1.1}
   body.phone:not([data-phone-state="walk"]) #actBtn{display:none}
   body.phone #joyBase{display:block;position:fixed;z-index:21;touch-action:none;
-    right:calc(var(--sar) + 7vw);bottom:calc(var(--sab) + 5svh);width:clamp(112px,32vw,150px);aspect-ratio:1;
+    left:calc(var(--sal) + 7vw);bottom:calc(var(--sab) + 5svh);width:clamp(112px,32vw,150px);aspect-ratio:1;
     border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),rgba(30,32,64,.38));
     border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   body.phone:not([data-phone-state="walk"]) #joyBase{display:none}
@@ -752,6 +763,7 @@ window.addEventListener('error', function(e){
   </div>
 </div>
 
+<div id="buildTag">build 2026-12-30c</div>
 <div id="musicCredits">
   Music from <b>#Uppbeat</b> (free for Creators!):
   <a href="https://uppbeat.io/t/dan-barton/the-executive-lounge" target="_blank" rel="noopener">The Executive Lounge - Dan Barton</a><br>
@@ -810,6 +822,18 @@ let renderer, rendererErr;
    SHORT side is phone-sized gets phone mode: touch controls, a portrait
    layout that scales to the screen, and a wider portrait camera.
    ?phone=1 / ?phone=0 force it on or off for testing. */
+// Phones and home-screen apps can keep serving an old copy of this page for
+// a while after an update. Ask the server for the newest copy (bypassing the
+// cache); if its build tag differs from this one, reload once onto it.
+const BUILD = '2026-12-30c';
+if (!/[?&]qa=/.test(location.search) && !navigator.webdriver){
+  fetch(location.pathname + '?fresh=' + Date.now(), { cache:'no-store' }).then((r) => r.text()).then((t) => {
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD && sessionStorage.getItem('reloadedFor') !== m[1]){
+      sessionStorage.setItem('reloadedFor', m[1]); location.replace(location.pathname + '?v=' + m[1] + location.hash);
+    }
+  }).catch(() => {});
+}
 const PHONE = (() => {
   const q = new URLSearchParams(location.search).get('phone');
   if (q === '1') return true;
@@ -6086,7 +6110,10 @@ let camYaw = 0, camPitch = 0.3, camDist = 9;
 // almost straight-down bird's-eye view. Yaw is unlimited, so every height
 // works from every side. -0.45 still lets the Emerald Meadow view tilt up
 // far enough to lock Pigeon Plaza on the horizon (see lookLift).
-const PITCH_MIN = -0.45, PITCH_MAX = 1.35;
+// Lowest drag = the camera at about her eye height looking level (with the
+// default 9-unit distance, 7.5 + 9*sin(-0.66) ~ 1.9 above her feet; the
+// floor guard keeps it 2.2 off the ground). No worm's-eye angle below that.
+const PITCH_MIN = -0.66, PITCH_MAX = 1.35;
 const camPos = camera.position.clone();
 const camUp = V().set(0,1,0);
 function followCam(dt, pos, up, fwd, dist, snap=false, heightMul=1){
@@ -6123,7 +6150,11 @@ function followCam(dt, pos, up, fwd, dist, snap=false, heightMul=1){
   // Plaza from Emerald Meadow is under 2 degrees up) could only just be
   // locked at one extreme camera angle. Raise the look point as the camera
   // drops, so the low view tilts level and then up past the horizon.
-  const lookLift = state === 'walk' ? Math.max(0, -camPitch - 0.15) * dist * 1.6 : 0;
+  // The view always looks AT her: from her eye height (lowest drag) up to a
+  // bird's-eye view. It never tilts up into the sky (that low, upward angle
+  // stretched and warped the scene). The aim lock's cone (at least 23
+  // degrees) still catches a world sitting on her horizon from eye height.
+  const lookLift = 0;
   camera.lookAt(cC.copy(pos).addScaledVector(up, 1.5 + lookLift));
 }
 /* Conversation camera: a fixed screen direction. Beanie stands screen-LEFT
@@ -6318,8 +6349,13 @@ function updateTalkCam(dt){
   // distance framed him head to toe with the stack in shot; everyone else was
   // already framed well and goes back to the original formula.
   const isChippy = !!(worldRefs.books && dialog.npcObj === worldRefs.books.chippy);
+  // The Chicago messenger pigeon is small, so the general 3.6 floor left him
+  // far smaller on screen than Rachel; give him a close-up as tight as hers.
+  const isMessenger = !beanieFocus && !!chicagoMessenger && speakingNpc === chicagoMessenger.pg;
   const closeDistance = (!beanieFocus && isChippy)
     ? Math.max(1.7, Math.min(4.5, subjectHeight*0.95 + 0.7))
+    : isMessenger
+      ? Math.max(1.5, Math.min(3.2, subjectHeight*0.9 + 0.8))
     : isHuman
       ? Math.max(2.2, Math.min(4.6, subjectHeight*0.6 + 1.5))
       : Math.max(3.6, Math.min(8, subjectHeight*1.6 + 1.6));
@@ -6351,7 +6387,7 @@ function updateTalkCam(dt){
     // bbak lies down with his head at one end of his long body, so his face
     // needs a bigger nudge than the upright birds to reach the centre
     const isBbak = !!(worldRefs.cucumber && speakingNpc === worldRefs.cucumber.bbak);
-    look.addScaledVector(towardPartner, (isBbak ? 0.16 : 0.05)*closeDistance);
+    look.addScaledVector(towardPartner, (isBbak ? 0.27 : 0.05)*closeDistance);
   }
 
   // Group scene (Percy and Doodles): each bird line is a clean single of the
@@ -7218,24 +7254,26 @@ function startBredCutscene(){
   // MEET_COUCH_CLEAR from it, and Bred waves from further out on the side away
   // from the couch. The couch then sits behind her, outside the side-on
   // two-shots, and stays in view for the friends' beat.
-  const MEET_COUCH_CLEAR = 8.5;
+  // The couch (with bbak, Percy and Chippy on it) always sits BEHIND Bred,
+  // its front facing his back and so the couple, for the whole reunion. It
+  // is moved there now, while Bred's opening wave fills the screen. Bred
+  // walks in on a diagonal so his path passes beside the couch, not through it.
+  const COUCH_BEHIND_BRED = 3.4;
   const couchObj = worldRefs.garden.couch;
-  if (couchObj){
-    const couchW = couchObj.getWorldPosition(new THREE.Vector3());
-    const couchUp = couchW.clone().sub(g.center).normalize();
-    if (her.position.distanceTo(couchW) < MEET_COUCH_CLEAR){
-      const away = tangentToward(couchW, couchUp, her.position);
-      const spot = onSphere(new THREE.Vector3().copy(couchW).addScaledVector(away, MEET_COUCH_CLEAR));
-      const n = spot.clone().sub(g.center).normalize();
-      orientation.copy(quatFromBasis(n, tangentToward(spot, n, couchW).negate()));
-      updatePose();
-      up.copy(herUp(new THREE.Vector3()));
-    }
-    fwd.copy(tangentToward(her.position, up, couchW).negate());   // face away from the couch, toward Bred
-  }
   const side = new THREE.Vector3().crossVectors(up, fwd).normalize();
-  const bredFar  = onSphere(new THREE.Vector3().copy(her.position).addScaledVector(fwd, BRED_FAR));
   const bredNear = onSphere(new THREE.Vector3().copy(her.position).addScaledVector(fwd, 2.1));
+  const farDir = new THREE.Vector3().copy(fwd).multiplyScalar(Math.cos(0.87)).addScaledVector(side, Math.sin(0.87));
+  const bredFar  = onSphere(new THREE.Vector3().copy(her.position).addScaledVector(farDir, BRED_FAR));
+  let couchSpot = null;
+  if (couchObj && couchObj.parent){
+    couchSpot = onSphere(new THREE.Vector3().copy(her.position).addScaledVector(fwd, 2.1 + COUCH_BEHIND_BRED));
+    const n = couchSpot.clone().sub(g.center).normalize();
+    const worldQ = quatFromBasis(n, tangentToward(couchSpot, n, her.position));   // front faces the couple
+    const parentQ = couchObj.parent.getWorldQuaternion(new THREE.Quaternion());
+    couchObj.position.copy(couchObj.parent.worldToLocal(couchSpot.clone()));
+    couchObj.quaternion.copy(parentQ.invert().multiply(worldQ));
+    couchObj.updateMatrixWorld(true);
+  }
   bredG.position.copy(bredFar);
   bredG.quaternion.copy(faceBredWorld(bredG, up, tangentToward(bredFar, up, her.position)));  // face Beanie
   // Beanie faces Bred from the start — they look at each other across the meadow.
@@ -7256,6 +7294,7 @@ function startBredCutscene(){
       { p: new THREE.Vector3().lerpVectors(her.position, bredFar, 0.5), r: 2.8 },
       { p: new THREE.Vector3().lerpVectors(her.position, bredFar, 0.8), r: 2.6 },
       { p: bredFar.clone(), r: 2.8 },
+      ...(couchSpot ? [{ p: couchSpot.clone(), r: 3.0 }] : []),
     ]);
   }
   state = 'bredcutscene';
@@ -7732,7 +7771,7 @@ function updateLanding(dt){
     let farHeight = isChicago ? Math.max(7, Math.min(30, br*0.95)) : Math.max(4, Math.min(30, br*0.95));
     // Phone portrait: the big title fills the top third, so pull in close
     // on every world after Chicago and keep her large in the lower half.
-    if (PHONE && !isChicago){ farDistPhone = 5.2; farHeight = 1.9; }
+    if (!isChicago){ farDistPhone = PHONE ? 3.6 : 5.0; farHeight = PHONE ? 1.35 : 1.7; }
     const farDist = farDistPhone || farDistBase;
     const dist = startDist + (farDist - startDist)*k;
     const height = startHeight + (farHeight - startHeight)*k;
@@ -7758,7 +7797,7 @@ function updateLanding(dt){
     // orbit camera wildly off toward empty space instead of orbiting her.
     // (phone, after Chicago: aim above her head so she sits in the lower
     // half of the tall screen, under the title)
-    camera.lookAt(tmpV3.copy(her.position).addScaledVector(up, PHONE && !isChicago ? 1.3 + 0.9*k : 1.3));
+    camera.lookAt(tmpV3.copy(her.position).addScaledVector(up, !isChicago ? 1.3 + (PHONE ? 0.9 : 0.45)*k : 1.3));
     // Number-key warps are a QA convenience, so they should never leave the
     // player apparently frozen behind a title that is waiting indefinitely
     // for a second input. Preserve the slow title hold, then resume walking.
@@ -8948,7 +8987,14 @@ function updateDots(){
   [...dotsEl.children].forEach((d, i) => d.classList.toggle('visited', visitedWorlds[i]));
 }
 let toastTimer = null;
+// A toast that arrives during a cutscene waits for the cutscene to end, so no
+// box shows over a cutscene; it then shows for its full time.
 function showToast(title, tag, corner=false){
+  if (document.body.classList.contains('in-cutscene')){
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => showToast(title, tag, corner), 400);
+    return;
+  }
   toastEl.innerHTML = `${title}<span class="tag">${tag}</span>`;
   toastEl.classList.toggle('corner', !!corner);   // bottom-right, out of the way of the scene
   toastEl.classList.add('show');
@@ -10278,6 +10324,7 @@ function step(dt){
   // walking): the progress dots in the top corner step aside.
   const inScene = (state !== 'walk' && state !== 'talk') || introLocked || !!landing || !!notice || !!bredCutscene || !!bredGreet;
   if (document.body.classList.contains('in-cutscene') !== inScene) document.body.classList.toggle('in-cutscene', inScene);
+  if (document.body.classList.contains('talking') !== (state === 'talk')) document.body.classList.toggle('talking', state === 'talk');
   if (state === 'intro'){
     // Same close, local tangent-plane orbit the Chicago title cutscene uses
     // (see updateLanding's 'orbit' phase / startChicagoTitleCutscene) - she
