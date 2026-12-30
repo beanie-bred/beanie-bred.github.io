@@ -1,4 +1,9 @@
 # ROADMAP
+- [x] **Phone mode fixes** (2026-12-30, second batch).
+      - Dialogue says "tap" on phones, and a tap anywhere on the screen shows the next line.
+      - The movement hint is shortened, and the music credits on phones are 70 percent smaller.
+      - A finger drag anywhere on the scene turns the camera (touch events, so mobile Safari cannot cancel the drag).
+      - The joystick moved to the bottom right and the action button to the bottom left. Both hide during every cutscene: the letter, landings, notice beats, the Bred ending, arrival titles, the card and the journal.
 - [x] **Phone mode and home-screen web app** (2026-12-30).
       - Detection: a touch device whose short screen side is 600 px or less gets phone mode (`PHONE`, `body.phone`). Laptops and desktops are unchanged. `?phone=1` and `?phone=0` force it on or off.
       - Portrait layout: every HUD element, the dialogue box, reply choices, toasts, the title screen, the arrival title, the journal and the card are sized from the screen with vw, svh and clamp, and kept clear of the notch, Dynamic Island and home bar with `env(safe-area-inset-*)`. The portrait camera widens its view so the scene is not cropped. A phone held sideways shows a "turn your phone upright" note, except while the real card is open.
