@@ -54,6 +54,20 @@
     box-shadow:0 0 30px rgba(255,200,120,.14);color:#ffeccf;transition:opacity .6s}
   #mission b{color:var(--gold)}
   #mission.mission-hide{opacity:0;pointer-events:none}
+  /* the mission box steps aside while the "Hmm... I should go talk to X"
+     thought bubble is up, so only one message shows at a time */
+  /* While the "Hmm... I should go talk to X!" thought bubble is up, it is
+     the only thing on screen: no mission box, navigation, journal or mute
+     button, progress dots, planet name or toasts. */
+  body.in-cutscene #dots,body.in-cutscene #reticle{opacity:0 !important}
+  /* phone: the top-right buttons step aside with the dots in a cutscene */
+  body.phone:not([data-phone-state="walk"]):not([data-phone-state="talk"]) :is(#dots,#journalBtn,#muteBtn){opacity:0 !important;pointer-events:none !important}
+  body:has(#noticeBubble.show) :is(#mission,#guide,#hud,#journalBtn,#muteBtn,#dots,#toast,#friendToast,#hint,#prompt){
+    opacity:0 !important;pointer-events:none !important}
+  /* likewise while a "collected!" notification is up (a book, a food, the
+     cucumber, a new sticker), so only the collect notification shows */
+  body:has(#bookpop.show) #mission,body:has(#friendToast.show) #mission,
+  body:has(#toast.show:not(.corner)) #mission{opacity:0;pointer-events:none}
   #guide{position:fixed;left:18px;top:50%;transform:translateY(-50%) translateX(-16px);z-index:20;
     display:flex;flex-direction:column;align-items:center;gap:6px;
     font-size:clamp(12.5px,1.5vw,15.5px);font-weight:700;padding:14px 16px;border-radius:20px;
@@ -526,8 +540,18 @@
   body.phone #dots{top:calc(var(--sat) + var(--btn) + 18px);right:calc(var(--sar) + 14px)}
   body.phone #mission{bottom:auto;top:calc(var(--sat) + var(--btn) + 40px);width:92vw;max-width:92vw;
     box-sizing:border-box;font-size:clamp(12.5px,3.6vw,16px);line-height:1.42;padding:10px 14px;border-radius:15px}
-  body.phone #guide{left:calc(var(--sal) + 8px);top:40%;max-width:34vw;font-size:clamp(11px,3.2vw,14px);
-    padding:10px 10px;border-radius:16px}
+  /* the "find X, N steps away" compass lives in the top bar, where the
+     planet name used to be (the planet name chip is hidden on phones) */
+  body.phone #hud{display:none !important}
+  body.phone #guide{left:calc(var(--sal) + 12px);top:calc(var(--sat) + 8px);transform:none;
+    flex-direction:row;gap:8px;height:var(--btn);box-sizing:border-box;width:auto;
+    max-width:calc(100vw - var(--sal) - var(--sar) - 2*var(--btn) - 48px);
+    padding:0 14px 0 10px;border-radius:999px;font-size:clamp(11.5px,3.3vw,14px);line-height:1.2;
+    text-align:left;overflow:hidden}
+  body.phone #guide.show{transform:none}
+  body.phone:not([data-phone-state="walk"]) #guide{opacity:0 !important}
+  body.phone #guideArrow{font-size:1.25em;flex:none}
+  body.phone #guideLabel{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   body.phone #hint{bottom:calc(var(--sab) + 5svh + clamp(112px,32vw,150px) + 12px);white-space:normal;width:90vw;box-sizing:border-box;
     text-align:center;font-size:clamp(10.5px,2.9vw,13px);padding:6px 12px}
   body.phone #noticeBubble{font-size:clamp(14px,4vw,18px);max-width:86vw}
@@ -535,13 +559,16 @@
   body.phone #prompt{display:none}
   #actBtn{display:none}
   body.phone #actBtn{position:fixed;z-index:21;left:calc(var(--sal) + 7vw);bottom:calc(var(--sab) + 5svh);
-    width:clamp(96px,27vw,124px);aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.75);
-    display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.15;
-    font-family:inherit;font-size:clamp(15px,4.3vw,19px);font-weight:800;color:#4a3210;
+    width:clamp(74px,20vw,88px);aspect-ratio:1;border-radius:50%;border:2.5px solid rgba(255,255,255,.75);
+    box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1px;text-align:center;padding:0;margin:0;line-height:1;
+    font-family:inherit;font-size:clamp(12.5px,3.5vw,15px);font-weight:800;color:#4a3210;
     background:linear-gradient(135deg,#ffe4a8,#ffc9a0);box-shadow:0 0 26px rgba(255,209,102,.7);
     opacity:0;transform:scale(.8);pointer-events:none;transition:opacity .18s,transform .18s;touch-action:none}
   body.phone #actBtn.show{opacity:1;transform:scale(1);pointer-events:auto;animation:pulse 1.4s ease-in-out infinite}
   body.phone #actBtn:active{transform:scale(.92)}
+  body.phone #actBtn .cmd{display:block;white-space:nowrap;line-height:1.1}
+  body.phone #actBtn .emo{display:block;font-size:1.75em;line-height:1.1}
   body.phone:not([data-phone-state="walk"]) #actBtn{display:none}
   body.phone #joyBase{display:block;position:fixed;z-index:21;touch-action:none;
     right:calc(var(--sar) + 7vw);bottom:calc(var(--sab) + 5svh);width:clamp(112px,32vw,150px);aspect-ratio:1;
@@ -574,10 +601,21 @@
   body.phone .dialogChoice{min-height:46px;font-size:clamp(13px,3.7vw,15px);padding:9px 28px 9px 34px}
   body.phone .dialogChoiceKey{display:none}
   /* arrival title */
-  body.phone #planetTitle{padding-top:calc(var(--sat) + 5svh)}
+  body.phone #planetTitle{padding-top:calc(var(--sat) + 3svh)}
+  body.phone #planetTitleName{white-space:pre;line-height:.95;text-align:center}
+  /* while a planet's arrival title plays, the top of the screen shows only
+     the planet's name: no buttons, dots, guide, mission or toasts */
+  body.phone:has(#planetTitle.show) :is(#muteBtn,#journalBtn,#dots,#guide,#hud,#mission,#toast,#friendToast,#bookpop){
+    opacity:0 !important;pointer-events:none !important}
   /* journal: the two pages stack, filling the screen between the notch and home bar */
-  body.phone #journalCover{padding:10px;border-radius:18px}
-  body.phone #journalBook{flex-direction:column;width:94vw;height:calc(100svh - var(--sat) - var(--sab) - 96px);gap:4px}
+  body.phone #journalCover{padding:14px 14px 12px;border-radius:18px;box-sizing:border-box}
+  body.phone #journalCover::before{top:6px;left:6px;right:6px;bottom:6px;border-radius:13px}
+  body.phone #journalNav{display:flex;flex-wrap:nowrap;width:100%;box-sizing:border-box;padding:0 4px}
+  body.phone #journalPageLabel{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:clamp(10.5px,3vw,12.5px)}
+  body.phone #journalNav button,body.phone #journalClose{flex:none}
+  body.phone .jpolaroid .jcaption{font-size:clamp(11px,3.3vw,15px)}
+  body.phone #journalBook{flex-direction:column;width:calc(96vw - 28px);height:calc(100svh - var(--sat) - var(--sab) - 110px);gap:4px}
   /* upright: one full-size page at a time (see journalHalf) */
   body.phone #journalBook[data-half="0"] .jpage-r,body.phone #journalBook[data-half="1"] .jpage-l{display:none}
   body.phone #journalBook[data-half] .jpage{border-radius:14px;flex:1 1 100%}
@@ -587,8 +625,8 @@
   body.phone .jpage-r{border-radius:4px 4px 13px 13px}
   body.phone .jjournal{font-size:clamp(16px,4.6vw,20px)}
   body.phone .jpageTitle{font-size:clamp(21px,6vw,27px)}
-  body.phone #journalNav{margin-top:8px;gap:14px}
-  body.phone #journalNav button,body.phone #journalClose{width:44px;height:44px;font-size:16px}
+  body.phone #journalNav{margin-top:10px;gap:8px}
+  body.phone #journalNav button,body.phone #journalClose{width:40px;height:40px;font-size:15px;margin-left:0}
   body.phone #journalZoomClose{top:calc(var(--sat) + 12px);right:calc(var(--sar) + 14px);width:44px;height:44px}
   /* the real card: big enough to read; the open spread turns sideways to use the tall screen */
   body.phone #book{width:min(137vw,80svh)}
@@ -954,6 +992,10 @@ function placeOn(group, obj, nLocal, R, lift=0){
 // blocked ("bumps back") - see updateWalk(). Water/creatures/decorations
 // that shouldn't block her are simply never registered here.
 const HER_FOOTPRINT = 0.4;   // her own half-width, in world units
+// The main characters are solid, sized to what she can see of them, so she
+// stops at their edge instead of walking into them: bbak's snow mound
+// (radius 3.4), Chippy's book stand, Percy, and Percy's pigeon friends.
+const BBAK_SOLID_RADIUS = 3.3, CHIPPY_SOLID_RADIUS = 1.7, PERCY_SOLID_RADIUS = 2.0;
 function addCollider(list, n, footprintRadius, R){
   list.push({ n: n.clone().normalize(), angRadius: footprintRadius/R });
 }
@@ -997,7 +1039,7 @@ function updateEphemerals(dt){
     if (e.life <= 0){ scene.remove(e.mesh); e.mesh.material.dispose(); ephemerals.splice(i,1); continue; }
     if (e.vel) e.mesh.position.addScaledVector(e.vel, dt);
     if (e.spin){ e.mesh.rotation.x += e.spin*dt; e.mesh.rotation.y += e.spin*0.7*dt; }
-    e.mesh.material.opacity = Math.min(e.maxOpacity, e.life/e.max*1.4);
+    e.mesh.material.opacity = Math.min(e.maxOpacity, e.life/e.max*1.4, (e.max - e.life)/0.35);   // fade in, never pop
   }
 }
 
@@ -2904,7 +2946,7 @@ function buildBooks(g, R){
   // like he was just standing on bare ground, not resting on his own pile.
   const CHIPPY_SEAT_BOOKS = 5, CHIPPY_SEAT_SCALE = 1.3;
   const seat = makeStack(CHIPPY_SEAT_BOOKS, CHIPPY_SEAT_SCALE, 0.12);
-  addCollider(colliders, chippyN, 1.2, R);
+  addCollider(colliders, chippyN, CHIPPY_SOLID_RADIUS, R);
   // Chippy: real Blender/Rodin model (game-assets/chippy/chippy.glb), loaded async
   // into a placeholder group so world-building never blocks on the network.
   const chippy = new THREE.Group();
@@ -3330,11 +3372,18 @@ function buildCucumber(g, R){
   // idea used elsewhere in this file for clearance checks).
   const placedCukeDirs = [];
   const CUKE_MIN_ANGLE = 9 / R;   // ~9 world units of minimum spacing
-  for (let i = 0; i < 90; i++){
-    let dir = randDir(), tries = 0;
-    while (tries < 20 && placedCukeDirs.some((d) => dir.angleTo(d) < CUKE_MIN_ANGLE)){
-      dir = randDir(); tries++;
-    }
+  // Evenly spread over the whole planet: a golden-angle (Fibonacci) sphere
+  // under a random rotation, with a little jitter so it doesn't look like a
+  // grid. Any point that would land in bbak's snow mound is skipped.
+  const CUKE_COUNT = 90, cukeSpin = new THREE.Quaternion().setFromUnitVectors(V().set(0,1,0), randDir());
+  const bbakHomeN = V().set(-0.25, 1, 0.35).normalize();   // same direction as bbakN below
+  for (let i = 0, k = 0; i < CUKE_COUNT && k < CUKE_COUNT * 2; k++){
+    const y = 1 - 2*(k + 0.5)/(CUKE_COUNT * 1.08), rr = Math.sqrt(Math.max(0, 1 - y*y)), th = k * 2.39996323;
+    if (Math.abs(y) > 1) break;
+    let dir = V().set(Math.cos(th)*rr, y, Math.sin(th)*rr).applyQuaternion(cukeSpin)
+      .addScaledVector(randDir(), 0.035).normalize();
+    if (dir.angleTo(bbakHomeN) < 5.5/R) continue;
+    i++;
     placedCukeDirs.push(dir.clone());
     const holder = new THREE.Group();
     const c = makeCucumber(0.85);
@@ -3342,7 +3391,7 @@ function buildCucumber(g, R){
     holder.add(c);
     holder.visible = false;
     placeOn(g, holder, dir, R, 0.3);
-    groundCucumberHolders.push({ holder, taken:false, name:'cucumber' });
+    groundCucumberHolders.push({ holder, taken:false, name:'cucumber', homeN:dir.clone() });
   }
   // pastel wildflower dots
   for (let i = 0; i < 300; i++){
@@ -3830,7 +3879,7 @@ function buildPigeons(g, R, ctx){
   const percyHolder = new THREE.Group(); percyHolder.add(percy);
   percyHolder.userData.dialogueBird = true;
   placeOn(g, percyHolder, percyN, R, 0.02);
-  addCollider(colliders, percyN, 1.75, R);
+  addCollider(colliders, percyN, PERCY_SOLID_RADIUS, R);
   percyHolder.userData.collider = colliders[colliders.length - 1];
   percyHolder.userData.percy = percy;
   animators.push((t) => {
@@ -4513,6 +4562,10 @@ animators.push((t, dt) => {
   bodies[0].colliders = worldRefs.chicago.colliders;
   bodies[1].colliders = worldRefs.books.colliders;
   worldRefs.cucumber = buildCucumber(bodies[2].group, bodies[2].r);
+  // bbak and the snow mound he sits on are solid: she stops at the snow's
+  // edge instead of walking into him (talking range is widened to match).
+  bodies[2].colliders = [];
+  addCollider(bodies[2].colliders, worldRefs.cucumber.bbakN, BBAK_SOLID_RADIUS, bodies[2].r);
   worldRefs.pigeon = buildPigeons(bodies[PIGEON_I].group, bodies[PIGEON_I].r);
   bodies[PIGEON_I].colliders = worldRefs.pigeon.colliders;
   worldRefs.garden = buildGarden(bodies[GARDEN_I].group, bodies[GARDEN_I].r,
@@ -4992,6 +5045,11 @@ function startGroundCucumberGrowth(cukes, spread){
 function finishCukeReveal(){
   cukeReveal = null;
   const b = bodies[2];
+  // The reveal gathered 24 cucumbers into a ring around Beanie (beside
+  // bbak) for the close-up. Put them back on their evenly spread spots.
+  for (const entry of worldRefs.cucumber.groundCucumberHolders){
+    if (entry.homeN) placeOn(b.group, entry.holder, entry.homeN, b.r, 0.3);
+  }
   b.name = b.revealName; b.emoji = b.revealEmoji; b.tag = b.revealTag;
   planetNameEl.textContent = `${b.emoji} ${b.name}`;
   state = 'landing';
@@ -5195,7 +5253,7 @@ function spawnStoryPigeon(cfg){
   // Give each named pigeon/dove a real footprint while every anonymous
   // background bird remains non-solid. Larger friends get a little more
   // personal space, but all stay easy to approach for conversation.
-  const footprint = (cfg.scale || 1) >= 1.4 ? 1.35 : 1.05;
+  const footprint = (cfg.scale || 1) >= 1.4 ? 1.65 : 1.3;
   addCollider(bodies[PIGEON_I].colliders, n, footprint, R);
   holder.userData = { cfg, n, dialogueBird:true,
     collider:bodies[PIGEON_I].colliders[bodies[PIGEON_I].colliders.length - 1] };
@@ -5285,6 +5343,11 @@ function setPlazaHolderPose(holder, n, facing, lift=0){
   if (holder.userData.n) holder.userData.n.copy(n);
   if (holder.userData.collider) holder.userData.collider.n.copy(n);
 }
+// her forward direction, laid flat on the ground under Doodles
+function doodlesHeading(herForward, n){
+  const f = herForward.clone().addScaledVector(n, -herForward.dot(n));
+  return f.lengthSq() > 1e-8 ? f.normalize() : arbitraryPerp(n);
+}
 function updateDoodlesFollow(dt){
   const holder = plazaQuest.doodles;
   if (curI !== PIGEON_I || plazaQuest.phase !== 'bring-doodles' || !holder || doodlesReunion) return;
@@ -5310,16 +5373,17 @@ function updateDoodlesFollow(dt){
     const stepAngle = Math.min(currentN.angleTo(desiredN), followSpeed*dt/R);
     const nextN = currentN.clone().applyAxisAngle(axis, stepAngle).normalize();
     const nextWorld = new THREE.Vector3().copy(b.center).addScaledVector(nextN, R);
-    // walk the way he is going (she is usually walking the same way)
-    const faceAhead = remaining > 1.2 ? tangentToward(nextWorld, nextN, new THREE.Vector3().copy(b.center).addScaledVector(desiredN, R))
-      : herForward.clone().addScaledVector(nextN, -herForward.dot(nextN)).normalize();
-    setPlazaHolderPose(holder, nextN, faceAhead);
+    // He always faces the way SHE faces. Aiming him at his follow spot
+    // made him flick left and right every time she turned (the spot swings
+    // around her), so he now copies her heading, eased so turns are smooth.
+    const prevQ = holder.quaternion.clone();
+    setPlazaHolderPose(holder, nextN, doodlesHeading(herForward, nextN));
+    holder.quaternion.copy(prevQ.slerp(holder.quaternion, 1 - Math.exp(-16*dt)));
     inner.position.y = Math.abs(Math.sin(simT*7.2))*0.14;
   } else {
     inner.position.y += (0 - inner.position.y) * Math.min(1, dt*9);
-    // standing at her heel: look up at her, the way a dog does
-    const holderWorld = holder.getWorldPosition(new THREE.Vector3());
-    holder.quaternion.copy(quatFromBasis(currentN, tangentToward(holderWorld, currentN, her.position)));
+    const goalQ = quatFromBasis(currentN, doodlesHeading(herForward, currentN));
+    holder.quaternion.slerp(goalQ, 1 - Math.exp(-16*dt));
   }
 }
 function setBeaniePlazaPose(n, facing){
@@ -5603,6 +5667,8 @@ function qaSkip(){
 }
 addEventListener('keydown', (e) => {
   if ((e.key === 'p' || e.key === 'P') && !e.repeat) qaSkip();
+  // the ending's lines: SPACE / ENTER shows the line or moves to the next
+  if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && state === 'bredcutscene' && bredCutscene && bredCutscene.say) cutsceneSayAdvance();
 });
 
 /* ---------- beanie: real rigged Blender model (game-assets/beanie/beanie.glb) ----------
@@ -6015,6 +6081,12 @@ const CHICAGO_START_N = V().set(0.48, 0.86, 0.18).normalize();
 
 /* ---------- camera: follow + trackpad orbit ---------- */
 let camYaw = 0, camPitch = 0.3, camDist = 9;
+// Drag-to-look limits. Lowest: the camera sits at about her own eye height
+// (a person's view, never a worm's-eye view from the ground). Highest: an
+// almost straight-down bird's-eye view. Yaw is unlimited, so every height
+// works from every side. -0.45 still lets the Emerald Meadow view tilt up
+// far enough to lock Pigeon Plaza on the horizon (see lookLift).
+const PITCH_MIN = -0.45, PITCH_MAX = 1.35;
 const camPos = camera.position.clone();
 const camUp = V().set(0,1,0);
 function followCam(dt, pos, up, fwd, dist, snap=false, heightMul=1){
@@ -6224,8 +6296,13 @@ function updateTalkCam(dt){
   // upper-body shot centred near the face; the old full-body framing left a
   // lot of empty background around them.
   const isHuman = beanieFocus || !!(worldRefs.garden && dialog.npcObj === worldRefs.garden.bred);
+  // Vanessa's tall crown stretches her measured height, so the usual 0.68
+  // aim point sat up near the crown and left her body low in the frame.
+  // Aim lower for her so she sits higher, centred like everyone else.
+  const npcCfg = speakingNpc && speakingNpc.userData && speakingNpc.userData.cfg;
+  const isVanessa = !beanieFocus && !!npcCfg && npcCfg.name === 'vanessa';
   const frame = dialogueSubjectFrame(subjectObj, subject, up, beanieFocus ? 4.1 : 1.8,
-    isHuman ? 1.0 : 0.68, distanceObj);   // humans: focus starts at the top of the head (see humanShot below)
+    isHuman ? 1.0 : isVanessa ? 0.5 : 0.68, distanceObj);   // humans: focus starts at the top of the head (see humanShot below)
   const subjectHeight = frame.height;
   // Genshin-like upper-body framing. Small characters such as pigeons get an
   // actually close camera rather than inheriting Beanie's much larger scale.
@@ -6266,6 +6343,16 @@ function updateTalkCam(dt){
     .addScaledVector(towardPartner, -0.22);
   const look = new THREE.Vector3().copy(frame.focus)
     .addScaledVector(towardPartner, 0.18);
+  // Phone portrait: a creature speaking (Percy, bbak, Chippy, the pigeons)
+  // faces screen-left toward Rachel, and the narrow frame left his face too
+  // far left. Aim a little further toward Rachel so he slides right and his
+  // face sits near the centre (about a tenth of the screen width).
+  if (PHONE && !beanieFocus && !isHuman){
+    // bbak lies down with his head at one end of his long body, so his face
+    // needs a bigger nudge than the upright birds to reach the centre
+    const isBbak = !!(worldRefs.cucumber && speakingNpc === worldRefs.cucumber.bbak);
+    look.addScaledVector(towardPartner, (isBbak ? 0.16 : 0.05)*closeDistance);
+  }
 
   // Group scene (Percy and Doodles): each bird line is a clean single of the
   // speaker. The camera sits 40 degrees off the line from the speaker to the
@@ -6435,7 +6522,7 @@ addEventListener('pointermove', (e) => {
   if (PHONE && e.pointerType === 'touch') return;   // phone finger drags use the touch handler in the phone block
   camYaw   -= (e.clientX - lastX)*0.0042;
   camPitch += (e.clientY - lastY)*0.0035;
-  camPitch = Math.max(-1.05, Math.min(1.2, camPitch));
+  camPitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, camPitch));
   lastX = e.clientX; lastY = e.clientY;
 });
 addEventListener('pointerup', (e) => { if (lookPointerId === null || e.pointerId === lookPointerId){ dragging = false; lookPointerId = null; } });
@@ -6446,7 +6533,7 @@ addEventListener('wheel', (e) => {
   if (e.ctrlKey){ camDist = Math.max(5, Math.min(16, camDist + e.deltaY*0.05)); return; }
   camYaw   -= e.deltaX*0.0024;
   camPitch += e.deltaY*0.0024;
-  camPitch = Math.max(-1.05, Math.min(1.2, camPitch));
+  camPitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, camPitch));
 }, { passive:false });
 
 /* ---------- aiming + jumping ---------- */
@@ -6607,6 +6694,25 @@ function bezierCubicTangent(p0, c1, c2, p3, t, out){
           3*u*u*(c1.z-p0.z) + 6*u*t*(c2.z-c1.z) + 3*t*t*(p3.z-c2.z));
   return out.lengthSq() < 1e-8 ? out.set(0,1,0) : out.normalize();
 }
+// Pigeon Plaza landing spot. It used to be a random point near the plaza
+// centre, and Percy also stands at a random point near it, so she could
+// land right on top of him. Land a short walk (about 14 steps) away from
+// Percy instead, on the side she arrives from, at a spot clear of every
+// pigeon's footprint, so she has to walk over and find him.
+function plazaLandingN(fromPos){
+  const b = bodies[PIGEON_I], R = b.r, percyN = worldRefs.pigeon.percyN;
+  const toward = tangentToward(V().copy(percyN).multiplyScalar(R).add(b.center), percyN, fromPos);
+  const side = V().crossVectors(percyN, toward).normalize();
+  const clear = (n) => !(b.colliders || []).some((c) => n.angleTo(c.n) < c.angRadius + 3/R);
+  for (let i = 0; i < 24; i++){
+    const az = (i % 2 ? 1 : -1) * Math.ceil(i/2) * 0.35;       // 0, then fan out to either side
+    const dist = (14 + (i >= 12 ? 4 : 0)) / R;
+    const t = V().copy(toward).multiplyScalar(Math.cos(az)).addScaledVector(side, Math.sin(az)).normalize();
+    const n = V().copy(percyN).multiplyScalar(Math.cos(dist)).addScaledVector(t, Math.sin(dist)).normalize();
+    if (clear(n)) return n;
+  }
+  return V().copy(percyN).multiplyScalar(Math.cos(14/R)).addScaledVector(toward, Math.sin(14/R)).normalize();
+}
 function jumpTo(body){
   if (state !== 'walk' || !body) return;
   // she is about to fly at it, so it needs its detail back before she arrives
@@ -6615,7 +6721,7 @@ function jumpTo(body){
   const p0 = her.position.clone();
   const n0 = herUp(V()).clone();
   const n1 = body.worldIndex === PIGEON_I
-    ? dirNear(worldRefs.pigeon.plazaN, 0.18)
+    ? plazaLandingN(p0)
     : (body.landN || V().subVectors(p0, body.center).normalize());
   const p3 = V().copy(body.center).addScaledVector(n1, body.r);
   const dist = p0.distanceTo(p3);
@@ -7017,11 +7123,21 @@ function cutsceneSayStart(bc, lines){
   dialogNameEl.textContent = lines[0].speaker;
   dialogTextEl.textContent = '';
 }
+// A tap (phone) or SPACE / ENTER (laptop) during the ending's lines: a line
+// still typing shows in full, a finished line moves straight on to the next
+// instead of waiting out its read-hold. Before this, taps did nothing here.
+function cutsceneSayAdvance(){
+  const bc = bredCutscene, s = bc && bc.say;
+  if (!s) return;
+  const txt = s.lines[s.idx].text, full = txt.length * CUT_CHAR_SECONDS;
+  s.cT = s.cT < full ? full : full + 1.81;
+}
 function cutsceneSayTick(bc, dt){
   const s = bc.say; if (!s) return true;
   s.cT += dt;                                   // accumulated (capped) time on this line
   const line = s.lines[s.idx], txt = line.text;
-  const n = Math.min(txt.length, Math.floor(s.cT / CUT_CHAR_SECONDS));
+  let n = s.cT >= txt.length * CUT_CHAR_SECONDS ? txt.length : Math.min(txt.length, Math.floor(s.cT / CUT_CHAR_SECONDS + 1e-6));
+  if (n < txt.length && n > 0){ const c = txt.charCodeAt(n - 1); if (c >= 0xD800 && c <= 0xDBFF) n++; }   // never half an emoji
   dialogNameEl.textContent = line.speaker;
   dialogTextEl.textContent = txt.slice(0, n);
   if (n > s.shown){
@@ -7157,7 +7273,15 @@ function heartsAboveHeads(bc, sdt){
   bc.heartT = 0;
   bc.heartSide = !bc.heartSide;     // one heart at a time, alternating whose head it rises from
   const c = bc.heartSide ? her : bc.bredG;
-  const head = tmpV3.copy(c.position).addScaledVector(bc.up, 2.15 + Math.random()*0.3);
+  // Start just ABOVE the top of the head (measured once per character): at a
+  // fixed 2.15 they spawned inside the hair at full strength and popped in
+  // and out, which read as a blinking heart.
+  if (!c.userData.headTop){
+    const box = new THREE.Box3().setFromObject(c), pts = [];
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push(new THREE.Vector3(x, y, z));
+    c.userData.headTop = Math.max(...pts.map((q) => q.sub(c.position).dot(bc.up)));
+  }
+  const head = tmpV3.copy(c.position).addScaledVector(bc.up, Math.max(2.15, c.userData.headTop) + 0.35 + Math.random()*0.25);
   const h = new THREE.Mesh(heartGeo, heartCutMat);   // cheap unlit material - no per-heart PBR churn
   h.scale.setScalar(0.13 + Math.random()*0.10);
   spawnEphemeral(h, head.addScaledVector(bc.side, (Math.random()-0.5)*0.5),
@@ -7358,8 +7482,18 @@ function updateBredCutscene(dt){
       const toCouch = tangentToward(coupleMid, up, cutsceneFriends.base);
       const across = new THREE.Vector3().crossVectors(up, toCouch).normalize();
       const couchDist = coupleMid.distanceTo(cutsceneFriends.base);
-      camGoal = cC.copy(coupleMid).addScaledVector(toCouch, -0.6).addScaledVector(across, 7.8).addScaledVector(up, 2.8);
-      lookAt = tmpV2.copy(coupleMid).addScaledVector(toCouch, Math.min(couchDist*0.3, 3.5)).addScaledVector(up, 0.9);
+      if (PHONE && innerHeight > innerWidth){
+        // Upright phone: the side-on shot spread the couple and the couch
+        // across a width the tall screen can't show, cutting everyone off.
+        // Shoot on a diagonal from behind the couple's shoulder instead, so
+        // couple and couch line up in depth, and aim between them.
+        const diag = new THREE.Vector3().copy(toCouch).multiplyScalar(-0.75).addScaledVector(across, 0.66).normalize();
+        camGoal = cC.copy(coupleMid).addScaledVector(diag, 7.6).addScaledVector(up, 2.7);
+        lookAt = tmpV2.copy(coupleMid).addScaledVector(toCouch, couchDist*0.28).addScaledVector(up, 1.0);
+      } else {
+        camGoal = cC.copy(coupleMid).addScaledVector(toCouch, -0.6).addScaledVector(across, 7.8).addScaledVector(up, 2.8);
+        lookAt = tmpV2.copy(coupleMid).addScaledVector(toCouch, Math.min(couchDist*0.3, 3.5)).addScaledVector(up, 0.9);
+      }
     } else { framePair(5.0, 1.5, 0); }
     if (bc.t > BRED_CUT.friends){ bc.phase='card'; bc.t=0;
       if (bc.letter){ scene.remove(bc.letter); bc.letter=null; }   // the letter she holds "opens" as the card
@@ -7593,8 +7727,13 @@ function updateLanding(dt){
     // every other world keeps the original close start.
     const startDist = isChicago ? 13 : 9;
     const startHeight = isChicago ? 5.5 : 3.5;
-    const farDist = isChicago ? Math.max(15, Math.min(70, br*2.2)) : Math.max(10, Math.min(70, br*2.2));
-    const farHeight = isChicago ? Math.max(7, Math.min(30, br*0.95)) : Math.max(4, Math.min(30, br*0.95));
+    let farDistPhone = 0;
+    const farDistBase = isChicago ? Math.max(15, Math.min(70, br*2.2)) : Math.max(10, Math.min(70, br*2.2));
+    let farHeight = isChicago ? Math.max(7, Math.min(30, br*0.95)) : Math.max(4, Math.min(30, br*0.95));
+    // Phone portrait: the big title fills the top third, so pull in close
+    // on every world after Chicago and keep her large in the lower half.
+    if (PHONE && !isChicago){ farDistPhone = 5.2; farHeight = 1.9; }
+    const farDist = farDistPhone || farDistBase;
     const dist = startDist + (farDist - startDist)*k;
     const height = startHeight + (farHeight - startHeight)*k;
     // Let her nudge the view during the cutscene instead of it being 100%
@@ -7617,7 +7756,9 @@ function updateLanding(dt){
     // and returns its argument), so overwriting tmpV before reading `up`
     // again corrupted the look-at target into her.position*2.3, sending the
     // orbit camera wildly off toward empty space instead of orbiting her.
-    camera.lookAt(tmpV3.copy(her.position).addScaledVector(up, 1.3));
+    // (phone, after Chicago: aim above her head so she sits in the lower
+    // half of the tall screen, under the title)
+    camera.lookAt(tmpV3.copy(her.position).addScaledVector(up, PHONE && !isChicago ? 1.3 + 0.9*k : 1.3));
     // Number-key warps are a QA convenience, so they should never leave the
     // player apparently frozen behind a title that is waiting indefinitely
     // for a second input. Preserve the slow title hold, then resume walking.
@@ -7661,7 +7802,7 @@ function arrive(bi){
   // despite her raw body FACING already being within ~2° of dead-on - the
   // follow-camera's own fixed downward offset, not her facing, is what's off).
   // -0.25 brings it clearly into view without fully locking the aim for her.
-  camPitch = bi === 0 ? -0.55 : bi === 2 ? -0.25 : 0.3;
+  camPitch = bi === 0 ? PITCH_MIN : bi === 2 ? -0.25 : 0.3;
   updatePose();
   restoreObstacles();   // un-hide whatever startLandingSequence() cleared for the fall/get-up + orbit/title beat
   hudEl.classList.remove('hidden');   // re-reveal after showPlanetTitle() hid it for the title card
@@ -7874,7 +8015,17 @@ function updateDialogTyping(dt){
   const fullT = line.length * DIALOG_CHAR_SECONDS;
   if (dialog.lineT >= fullT) return;   // already fully revealed, nothing to do
   dialog.lineT = Math.min(fullT, dialog.lineT + dt);
-  const revealCount = Math.min(line.length, Math.floor(dialog.lineT / DIALOG_CHAR_SECONDS));
+  // At the end of the reveal show the WHOLE line: floor(fullT / step) can
+  // land one short from floating-point error, which left the last character
+  // (often half of an emoji, drawn as a blank box) hidden until a tap - so
+  // every line needed two taps. Mid-reveal, never cut an emoji (a surrogate
+  // pair) in half either.
+  let revealCount = dialog.lineT >= fullT ? line.length
+    : Math.min(line.length, Math.floor(dialog.lineT / DIALOG_CHAR_SECONDS + 1e-6));
+  if (revealCount < line.length && revealCount > 0){
+    const c = line.charCodeAt(revealCount - 1);
+    if (c >= 0xD800 && c <= 0xDBFF) revealCount++;   // finish the pair
+  }
   dialogTextEl.textContent = line.slice(0, revealCount);
   if (revealCount > (dialog.revealCount || 0)){
     // Use the newest pronounceable character from this frame. The audio-side
@@ -8525,7 +8676,10 @@ function updateWalk(dt){
   if (!bg.missionDone && bg.guideFn){
     const npc = bg.guideFn(tmpV3);
     const d = her.position.distanceTo(npc);
-    const near = d < (bg.guideNear || 4);
+    // bbak is only reachable up to the edge of his snow, so "right here"
+    // counts from there when the guide is pointing at him
+    const atBbak = curI === 2 && worldRefs.cucumber && npc.distanceTo(bbakPos(new THREE.Vector3())) < 0.5;
+    const near = d < (atBbak ? 5.4 : (bg.guideNear || 4));
     guideLabelEl.innerHTML = near
       ? `<span class="near">${bg.guideLabel}, right here! press SPACE</span>`
       : `${bg.guideLabel}, ${Math.round(d)} steps away`;
@@ -8625,7 +8779,7 @@ function updateWalk(dt){
     pickTarget = nearestGiftBook();
   }
   if (curI === 2 && worldRefs.cucumber){
-    if (bbakQuest.phase !== 2) bbakNear = her.position.distanceTo(bbakPos(tmpV3)) < 4.2;
+    if (bbakQuest.phase !== 2) bbakNear = her.position.distanceTo(bbakPos(tmpV3)) < 5.4;   // she can only get as close as the snow's edge
     pickTarget = nearestFoodPickup();
   }
   if (chippyNear){
@@ -8720,7 +8874,9 @@ function showPlanetTitle(b){
   // Reached only after the physical landing/fall beat: the arrival title is
   // the first moment this destination's story name may be revealed.
   if (b.isWorld) discoveredWorlds.add(b.worldIndex);
-  planetTitleNameEl.textContent = b.name;   // no emoji in the big cinematic title
+  // no emoji in the big cinematic title. On a phone a two-word name breaks
+  // onto two lines so each word can be much bigger (see the fit below).
+  planetTitleNameEl.textContent = PHONE ? b.name.replace(/ /g, '\n') : b.name;
   planetTitleNameEl.className = WORLD_FONT_CLASS[b.key] || '';
   planetTitleEl.classList.add('show');
   playTitleSound();   // warm arrival sting as the world's name reveals
@@ -8754,6 +8910,23 @@ function showPlanetTitle(b){
 function fitPlanetTitleOneLine(onDone){
   const el = planetTitleNameEl;
   el.style.fontSize = '';
+  if (PHONE){
+    // Phone: start big and shrink until the widest line fits the screen
+    // width and the whole name stays in the top third, above her.
+    el.style.fontSize = (innerWidth * 0.42) + 'px';
+    requestAnimationFrame(() => {
+      const maxW = innerWidth * 0.86, maxH = innerHeight * 0.34;   // margin for the reveal's letter-spacing
+      for (let guard = 0; guard < 30; guard++){
+        const cur = parseFloat(el.style.fontSize);
+        const kw = maxW / el.scrollWidth, kh = maxH / el.scrollHeight;
+        const k = Math.min(kw, kh);
+        if (k >= 1 || cur <= 28) break;
+        el.style.fontSize = Math.max(28, cur * k * 0.98) + 'px';
+      }
+      if (onDone) onDone();
+    });
+    return;
+  }
   requestAnimationFrame(() => {
     const maxW = innerWidth*0.92;
     let guard = 0;
@@ -9085,7 +9258,7 @@ if (PHONE){
       const k = 1.35 * 390 / Math.max(320, innerWidth);   // same feel on every phone width
       camYaw   -= (t.clientX - lookTouch.x) * 0.0042 * k;
       camPitch += (t.clientY - lookTouch.y) * 0.0035 * k;
-      camPitch = Math.max(-1.05, Math.min(1.2, camPitch));
+      camPitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, camPitch));
       lookTouch.x = t.clientX; lookTouch.y = t.clientY;
       if (e.cancelable) e.preventDefault();
     }
@@ -9099,12 +9272,14 @@ if (PHONE){
   let talkDown = null;
   document.addEventListener('pointerdown', (e) => { talkDown = { x:e.clientX, y:e.clientY, t:performance.now() }; }, true);
   document.addEventListener('pointerup', (e) => {
-    if (state !== 'talk' || !dialog || dialog.awaitingChoice || !talkDown) return;
+    const endingLine = state === 'bredcutscene' && bredCutscene && bredCutscene.say;
+    if (!endingLine && (state !== 'talk' || !dialog || dialog.awaitingChoice)) return;
+    if (!talkDown) return;
     const moved = Math.hypot(e.clientX - talkDown.x, e.clientY - talkDown.y), held = performance.now() - talkDown.t;
     talkDown = null;
     if (moved > 14 || held > 600) return;
     if (e.target.closest && e.target.closest('button, a, #dialogChoices, #journalPanel, #cardOverlay')) return;
-    advanceDialog();
+    if (endingLine) cutsceneSayAdvance(); else advanceDialog();
   }, true);
   // A dedicated action button (bottom right): Pick up, Talk, Give or Leap,
   // whichever applies where she stands. It mirrors the same conditions as
@@ -9172,10 +9347,22 @@ if (PHONE){
       || shown('cardOverlay') || shown('journalPanel');
     const st = state === 'walk' ? (cutscene ? 'walk-cutscene' : 'walk') : state;
     const lab = st === 'walk' ? actLabel() : '';
-    if (actBtn.textContent !== lab) actBtn.textContent = lab;
+    // label is "<emoji> <command>": the command goes on the first line,
+    // the emoji on a second, bigger line, both centered in the circle
+    if (actBtn.dataset.lab !== lab){
+      actBtn.dataset.lab = lab;
+      const sp = lab.indexOf(' ');
+      actBtn.innerHTML = lab ? `<span class="cmd">${lab.slice(sp + 1)}</span><span class="emo">${lab.slice(0, sp)}</span>` : '';
+    }
     actBtn.classList.toggle('show', !!lab);
     if (st !== lastPhoneState){
       lastPhoneState = st; document.body.dataset.phoneState = st;
+      // The jump between worlds draws two whole planets (Pigeon Plaza's
+      // flock included) at once, which made phones stutter. Render the
+      // flight and landing at 1x resolution and go back to sharp afterwards.
+      const heavy = st === 'fly' || st === 'landing';
+      const pr = Math.min(devicePixelRatio, heavy ? 1 : 1.35);
+      if (renderer.getPixelRatio() !== pr){ renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
       if (st !== 'walk'){ stopTapWalk(); joy.active = false; joy.x = 0; joy.y = 0; joy.id = null; knob.style.transform = 'translate(-50%,-50%)'; }
     }
     requestAnimationFrame(phoneStateTick);
@@ -9487,7 +9674,10 @@ const JOURNAL_SPREADS = JOURNAL_PAGES.flatMap((page) => {
 // Encode each path segment separately - some sticker files live in a
 // subfolder (e.g. 'meadow stickers/cucumber-sticker.png'), and a plain
 // encodeURIComponent on the whole string would also escape the '/' itself.
-function stickerURL(file){ return './stickers/' + file.split('/').map(encodeURIComponent).join('/'); }
+// stickers-web/ holds web-sized copies of stickers/ (same paths): the
+// originals are 2-4 MB each, which a phone drew top-half-first and could
+// fail to finish decoding. Regenerate with qa/make-web-stickers.py.
+function stickerURL(file){ return './stickers-web/' + file.split('/').map(encodeURIComponent).join('/'); }
 // Bred's own instruction: the photo's filename (minus extension) IS its
 // caption, exactly as typed - no reformatting.
 function captionFromFile(file){
@@ -9532,6 +9722,7 @@ function renderScrapbookCollage(collage, items, page, seed){
       img.onload = () => {
         const cardH = ph.offsetHeight, imgH = img.offsetHeight, fixed = cardH - imgH;   // fixed = border + caption strip
         if (cardH > p.maxHpx && imgH > 0){ const k = Math.max(0.3, (p.maxHpx - fixed) / imgH); ph.style.width = (p.size * k) + '%'; }
+        scheduleKeepInside(collage);
       };
       img.src = stickerURL(item.file); img.alt = captionFromFile(item.file);
       ph.appendChild(img);
@@ -9551,6 +9742,41 @@ function renderScrapbookCollage(collage, items, page, seed){
       collage.appendChild(note);
     }
   });
+  scheduleKeepInside(collage);
+}
+// Pages swing open in 3D, and a mid-swing page measures distorted, so the
+// check waits until the open / page-turn animation has settled.
+function scheduleKeepInside(collage){
+  clearTimeout(collage._keepT);
+  collage._keepT = setTimeout(() => keepCollageInside(collage), 950);
+}
+// Nothing on a page may hang past the page's edges. After layout (and again
+// once each photo knows its real shape) every item is measured as rendered,
+// rotation included: one that is wider or taller than the page shrinks,
+// and one that pokes out slides back in. Sticker art has transparent
+// margins, so a sticker's box may overhang by a little without its drawing
+// leaving the page.
+function keepCollageInside(collage){
+  const C = collage.getBoundingClientRect();
+  if (C.width < 20 || C.height < 20) return;   // page hidden: measured again when it shows
+  for (const el of collage.querySelectorAll('.jsticker, .jpolaroid, .jpostit')){
+    const slack = el.classList.contains('jsticker') && !el.classList.contains('badge') ? 0.12 : 0;   // round badges fill their whole box
+    for (let pass = 0; pass < 2; pass++){
+      const R = el.getBoundingClientRect();
+      const padX = R.width * slack, padY = R.height * slack;
+      const w = R.width - 2*padX, h = R.height - 2*padY;
+      const k = Math.min(1, C.width / w, C.height / h);
+      if (k < 0.999){ el.style.width = (parseFloat(el.style.width) * k * 0.98) + '%'; continue; }
+      let dx = 0, dy = 0;
+      if (R.left + padX < C.left) dx = C.left - (R.left + padX);
+      else if (R.right - padX > C.right) dx = C.right - (R.right - padX);
+      if (R.top + padY < C.top) dy = C.top - (R.top + padY);
+      else if (R.bottom - padY > C.bottom) dy = C.bottom - (R.bottom - padY);
+      if (dx) el.style.left = (parseFloat(el.style.left) + dx / C.width * 100) + '%';
+      if (dy) el.style.top = (parseFloat(el.style.top) + dy / C.height * 100) + '%';
+      break;
+    }
+  }
 }
 // Fill the whole page: pick the row arrangement (each row split evenly
 // across the full width, so no grid cell is ever left empty) that gives the
@@ -9609,7 +9835,30 @@ function meetFriend(key){
   showFriendToast(key);
 }
 function showFriendToast(key){
-  friendToastImgEl.src = stickerURL(STICKER_FILES[key]);
+  // The toast used to open at once while the <img> still showed the
+  // PREVIOUS friend's badge until the new file finished downloading (on a
+  // phone that was seconds: meeting Doodles flashed the last pigeon's
+  // badge). Load the new badge first, then open the toast with it.
+  const url = stickerURL(STICKER_FILES[key]);
+  const token = (showFriendToast._n = (showFriendToast._n || 0) + 1);
+  const pre = new Image();
+  let opened = false;
+  const open = () => {
+    if (opened || token !== showFriendToast._n) return;   // a newer toast took over
+    opened = true;
+    friendToastImgEl.src = url;
+    openFriendToast(key);
+  };
+  pre.onload = open; pre.onerror = open;
+  pre.src = url;
+  if (pre.complete) open();
+  setTimeout(open, 2500);   // never lose the toast to a stalled download
+}
+// Warm the cache with every friend's badge (the web-sized copies, about
+// 80 KB each) a few seconds after the game opens, so a "met a new friend"
+// toast never waits on a download.
+setTimeout(() => { for (const f of Object.values(STICKER_FILES)) { const im = new Image(); im.src = stickerURL(f); } }, 6000);
+function openFriendToast(key){
   friendToastNameEl.textContent = STICKER_LABELS[key];
   friendToastEl.classList.add('show');
   // restart the stamp animation every call, even back-to-back - removing the
@@ -9764,6 +10013,7 @@ function turnJournalPage(delta){
     const flat = (journalPageIndex*2 + journalHalf + delta + JOURNAL_SPREADS.length*2) % (JOURNAL_SPREADS.length*2);
     journalPageIndex = Math.floor(flat / 2); journalHalf = flat % 2;
     applyJournalHalf(); renderJournalPage();
+    document.querySelectorAll('#journalBook .jcollage').forEach(scheduleKeepInside);
     const pg = journalHalf ? journalPageREl : journalPageLEl;
     pg.classList.remove('turning'); void pg.offsetWidth; pg.classList.add('turning');
     playButtonSound();
@@ -10020,6 +10270,14 @@ function step(dt){
     || state === 'bredgreet' || state === 'bredcutscene';
   if (isCutsceneState) missionEl.classList.add('hidden');
 
+  // The navigation guide belongs to free walking only: never during a jump
+  // to another planet, a landing, a conversation or any other scene.
+  if (state !== 'walk' && guideEl.classList.contains('show')) guideEl.classList.remove('show');
+  // Any cutscene (every state but free walking and talking, plus the letter,
+  // landings, notice beats and the Bred ending while she is technically
+  // walking): the progress dots in the top corner step aside.
+  const inScene = (state !== 'walk' && state !== 'talk') || introLocked || !!landing || !!notice || !!bredCutscene || !!bredGreet;
+  if (document.body.classList.contains('in-cutscene') !== inScene) document.body.classList.toggle('in-cutscene', inScene);
   if (state === 'intro'){
     // Same close, local tangent-plane orbit the Chicago title cutscene uses
     // (see updateLanding's 'orbit' phase / startChicagoTitleCutscene) - she
@@ -10099,6 +10357,16 @@ window.__world = {
   // deterministically advance the running Bred cutscene by `sec` seconds of
   // sim time (fixed dt), then render one frame - lets a hidden-tab tester step
   // through beats without relying on real-time RAF.
+  friendsShotDebug(){
+    if (!bredCutscene || !cutsceneFriends) return null;
+    const f = (v) => v.toArray().map((x) => +x.toFixed(2));
+    const bg = bredCutscene.bredG, cam = camera.position, up = bredCutscene.up;
+    const mid = her.position.clone().add(bg.position).multiplyScalar(0.5);
+    const proj = (p) => { const v = p.clone().project(camera); return [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(3)]; };
+    return { cam:f(cam), mid:f(mid), couch:f(cutsceneFriends.base), herNDC:proj(her.position.clone().addScaledVector(up,1)),
+      bredNDC:proj(bg.position.clone().addScaledVector(up,1)), couchNDC:proj(cutsceneFriends.base.clone()),
+      camHeight:+cam.clone().sub(mid).dot(up).toFixed(2), center: f(bodies[curI].center), r: bodies[curI].r };
+  },
   stepBredCutscene(sec=1, fps=60){
     if (state !== 'bredcutscene') return 'not in cutscene: '+state;
     const dt = 1/fps, n = Math.max(1, Math.round(sec*fps));
@@ -10298,7 +10566,13 @@ window.__world = {
   camFillDebug(){ return { intensity: +camFill.intensity.toFixed(2), base: CAMFILL_BASE_INTENSITY, baseDist: CAMFILL_BASE_DIST }; },
   bgmDebug(){ return { volume: bgmRecording ? +bgmRecording.volume.toFixed(3) : null, key: bgmKey, fading: !!bgmFadeFrame, state }; },
   clearIntroLock(){ introLocked = false; },   // debug-only: skip past Chicago's letter-gate for testing other worlds
-  debugMeetFriend(key){ meetFriend(key); },   // debug-only: earn a sticker without playing through its real trigger
+  debugMeetFriend(key){ meetFriend(key); },
+  // Doodles' heading vs hers (degrees between their forward directions), for the follow test
+  doodlesHeadingDebug(){
+    const h = plazaQuest.doodles; if (!h) return null;
+    const f = new THREE.Vector3(0,0,1).applyQuaternion(h.quaternion);
+    return +THREE.MathUtils.radToDeg(f.angleTo(herFwd(new THREE.Vector3()))).toFixed(1);
+  },   // debug-only: earn a sticker without playing through its real trigger
   percyFlyDebug(){
     if (!percyFly) return null;
     const holder = percyFly.holder;
@@ -10628,7 +10902,7 @@ window.__world = {
   // How many (pitch, yaw) camera poses lock body i, out of the full sweep.
   aimLockCount(i){
     const b = bodies[i]; let hit = 0, total = 0; const p0 = camPitch, y0 = camYaw;
-    for (let p = 1.2; p >= -1.05; p -= 0.05) for (let y = 0; y < Math.PI*2; y += 0.045){
+    for (let p = PITCH_MAX; p >= PITCH_MIN; p -= 0.05) for (let y = 0; y < Math.PI*2; y += 0.045){
       camYaw = y; camPitch = p; total++;
       followCam(1, her.position, herUp(tmpV), herFwd(tmpV2), camDist*0.72, true, 0.55);
       updateAim(0); if (target === b) hit++;
