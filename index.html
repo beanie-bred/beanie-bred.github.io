@@ -763,7 +763,7 @@ window.addEventListener('error', function(e){
   </div>
 </div>
 
-<div id="buildTag">build 2026-12-30c</div>
+<div id="buildTag">build 2027-01-02a</div>
 <div id="musicCredits">
   Music from <b>#Uppbeat</b> (free for Creators!):
   <a href="https://uppbeat.io/t/dan-barton/the-executive-lounge" target="_blank" rel="noopener">The Executive Lounge - Dan Barton</a><br>
@@ -825,11 +825,12 @@ let renderer, rendererErr;
 // Phones and home-screen apps can keep serving an old copy of this page for
 // a while after an update. Ask the server for the newest copy (bypassing the
 // cache); if its build tag differs from this one, reload once onto it.
-const BUILD = '2026-12-30c';
+const BUILD = '2027-01-02a';
 if (!/[?&]qa=/.test(location.search) && !navigator.webdriver){
   fetch(location.pathname + '?fresh=' + Date.now(), { cache:'no-store' }).then((r) => r.text()).then((t) => {
     const m = t.match(/const BUILD = '([^']+)'/);
-    if (m && m[1] !== BUILD && sessionStorage.getItem('reloadedFor') !== m[1]){
+    // only while the title screen is still up, never in the middle of play
+    if (m && m[1] !== BUILD && sessionStorage.getItem('reloadedFor') !== m[1] && (typeof state === 'undefined' || state === 'intro')){
       sessionStorage.setItem('reloadedFor', m[1]); location.replace(location.pathname + '?v=' + m[1] + location.hash);
     }
   }).catch(() => {});
@@ -870,7 +871,7 @@ renderer.setSize(innerWidth, innerHeight);
 // 2x on a retina panel is 4x the pixels, all of it through the bloom chain.
 // 1.5 is the usual sweet spot: ~44% fewer pixels, no visible softening at this
 // chunky art style.
-renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE ? 1.35 : 1.5));   // phones: a little lower, their GPUs drive 3x screens
+renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE ? 2 : 1.5));   // phones: 2x (their screens are 3x; 1.35 looked pixelated)
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.14;
 document.body.appendChild(renderer.domElement);
@@ -7771,7 +7772,9 @@ function updateLanding(dt){
     let farHeight = isChicago ? Math.max(7, Math.min(30, br*0.95)) : Math.max(4, Math.min(30, br*0.95));
     // Phone portrait: the big title fills the top third, so pull in close
     // on every world after Chicago and keep her large in the lower half.
-    if (!isChicago){ farDistPhone = PHONE ? 3.6 : 5.0; farHeight = PHONE ? 1.35 : 1.7; }
+    // between the old wide shot and the tight close-up: she stays clear and the
+    // curve of the spinning planet shows under her feet
+    if (!isChicago){ farDistPhone = PHONE ? 7.0 : 9.5; farHeight = PHONE ? 3.0 : 3.8; }
     const farDist = farDistPhone || farDistBase;
     const dist = startDist + (farDist - startDist)*k;
     const height = startHeight + (farHeight - startHeight)*k;
@@ -9406,8 +9409,10 @@ if (PHONE){
       // The jump between worlds draws two whole planets (Pigeon Plaza's
       // flock included) at once, which made phones stutter. Render the
       // flight and landing at 1x resolution and go back to sharp afterwards.
-      const heavy = st === 'fly' || st === 'landing';
-      const pr = Math.min(devicePixelRatio, heavy ? 1 : 1.35);
+      // Only the flight itself drops a little (1.5x); landings and the
+      // arrival titles stay sharp, since 1x looked pixelated on real phones.
+      const heavy = st === 'fly';
+      const pr = Math.min(devicePixelRatio, heavy ? 1.5 : 2);
       if (renderer.getPixelRatio() !== pr){ renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
       if (st !== 'walk'){ stopTapWalk(); joy.active = false; joy.x = 0; joy.y = 0; joy.id = null; knob.style.transform = 'translate(-50%,-50%)'; }
     }
@@ -10146,7 +10151,10 @@ journalZoomEl.addEventListener('click', (e) => { if (e.target === journalZoomEl)
    rest of any session where a number-key warp was used, so testing on her
    laptop cannot overwrite her real progress. */
 const SAVE_KEY = 'beanie-bred-save-v1';
-const SAVE_DISABLED = QA_AUDIO_MUTED;
+// Every visit starts fresh in Chicago (Justin, 2027-01-02): no resume and no
+// saving. Any old save on the device is cleared so it can never come back.
+const SAVE_DISABLED = true;
+try { localStorage.removeItem(SAVE_KEY); } catch (err) {}
 let saveSuspended = false;
 let resuming = false;
 function loadProgress(){

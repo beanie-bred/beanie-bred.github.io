@@ -1,4 +1,9 @@
 # ROADMAP
+- [x] **Always start in Chicago, sharper phones, wider titles** (2027-01-02).
+      - Saving and resuming are off (`SAVE_DISABLED = true`) and any old save is erased on load, so every visit starts in Chicago.
+      - Phones render at 2x (1.5x only during the jump flight); the old 1.35x, and 1x during landings and titles, looked pixelated.
+      - Arrival titles pull back to show Rachel standing on the curve of the planet (phone 7.0, laptop 9.5).
+      - The fresh-copy check only reloads while the title screen is up. `BUILD` is now 2027-01-02a.
 - [x] **Phone play-test fixes** (2026-12-30, fourth batch).
       - Joystick moved to the bottom left and the action button to the bottom right on phones.
       - No box shows in any cutscene, in either mode: mission, navigation, planet name, hints, dots, aim ring and the journal button hide, and the phone also hides its mute button. A toast that arrives during a cutscene waits until it ends. While talking, only the dialogue box and the top-right buttons show.
