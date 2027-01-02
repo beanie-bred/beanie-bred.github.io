@@ -79,6 +79,10 @@ Leftovers that can be ignored: `beanie-bred-world/` is an empty Godot 4.7 projec
 
 ## 3. Current state as of 2026-12-30
 
+### 2027-01-02
+
+- Every visit starts in Chicago: saving is off (`SAVE_DISABLED = true`) and old saves are erased. Phones render at 2x. Arrival titles show her on the planet's curve. `BUILD` 2027-01-02a.
+
 ### 2026-12-30 session
 
 - Fourth batch (after Justin's phone play-test): joystick bottom left, action button bottom right; `body.in-cutscene` and `body.talking` hide every box; the idle hint replaces the mission box; `PITCH_MIN = -0.66` with no upward `lookLift`; closer arrival titles; the Chicago pigeon close-up (`isMessenger`); the ending couch moved behind Bred in `startBredCutscene`; `BUILD` plus the fresh-copy reload check near `const PHONE`. Bump `BUILD` (and the `#buildTag` text) on every deploy.
